@@ -26,6 +26,15 @@ Trois variables facultatives servent aux phases du soleil, demandées à [MET No
 
 Sans contact, MET Norway peut refuser les demandes. En mettre un, comme `Okaeri/1.0 https://okaeri.example.org`, seulement dans le `.env` et jamais dans ce dépôt, qui est public.
 
+Deux autres, facultatives mais inséparables, servent à la carte Réseau. Sans elles, la carte dit que UniFi n'est pas configuré :
+
+| Variable        | Rôle                                                                    |
+| --------------- | ----------------------------------------------------------------------- |
+| `UNIFY_URL`     | Adresse de la console UniFi, avec `https://` et un port s'il en faut un |
+| `UNIFY_API_KEY` | Clé d'API, créée dans UniFi Network. Elle reste dans le `.env`          |
+
+Ce sont les mêmes noms que dans la version Laravel. Une adresse invalide, ou une seule des deux variables, empêche le serveur de démarrer.
+
 ## Déploiement
 
 Chaque fusion sur `main` publie `ghcr.io/gclems/okaeri-hono`. Le déploiement sur `homeserver` ne part que si la variable de dépôt `DEPLOY_ENABLED` vaut `true`. Il demande les secrets `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE` et `SSH_PRIVATE_KEY`, et le service ci-dessous dans `~/Projects/homeserver/compose.yaml`. L'image reste privée : le Raspberry Pi reçoit un accès temporaire à chaque déploiement. La dernière version déployée avec succès y porte aussi l'étiquette `latest` : `docker compose up -d okaeri-hono` la relance sans accès au registre.
@@ -46,6 +55,8 @@ services:
       LATITUDE: ${LATITUDE:-} # facultatif, comme les deux suivantes
       LONGITUDE: ${LONGITUDE:-}
       MET_NO_USER_AGENT: ${MET_NO_USER_AGENT:-}
+      UNIFY_URL: ${UNIFY_URL:-} # facultatif, avec la suivante
+      UNIFY_API_KEY: ${UNIFY_API_KEY:-}
       # OKAERI_ALLOWED_HOSTS: okaeri.example.org # seulement pour un nom public
     # networks: [reseau-de-home-assistant] # si son adresse est un nom Docker
     volumes:

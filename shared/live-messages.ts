@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { device, room } from "./devices.ts";
+import { networkState } from "./network.ts";
 import { sunPhase } from "./sun.ts";
 
 /** All a screen needs. The `input_*` helpers are left out on purpose (T3). */
@@ -27,6 +28,11 @@ const sunChange = z.object({
 	phases: z.array(sunPhase),
 });
 
+const networkChange = z.object({
+	type: z.literal("network.updated"),
+	network: networkState,
+});
+
 /** Without content: only a screen that displays the journal reads it. */
 const journalChange = z.object({ type: z.literal("journal.updated") });
 
@@ -36,18 +42,21 @@ const snapshot = z.object({
 	home: homeSnapshot,
 	/** From the past to the future, without the days that are not known. */
 	sun: z.array(sunPhase),
+	network: networkState,
 });
 
 export const liveMessage = z.discriminatedUnion("type", [
 	snapshot,
 	...homeChange.options,
 	sunChange,
+	networkChange,
 	journalChange,
 ]);
 
 export type HomeSnapshot = z.infer<typeof homeSnapshot>;
 export type HomeChange = z.infer<typeof homeChange>;
 export type SunChange = z.infer<typeof sunChange>;
+export type NetworkChange = z.infer<typeof networkChange>;
 export type JournalChange = z.infer<typeof journalChange>;
 export type LiveMessage = z.infer<typeof liveMessage>;
 

@@ -7,6 +7,7 @@ import { ConnectionStatus } from "./features/connection/connection-status.tsx";
 import { DoorCard } from "./features/door/door-card.tsx";
 import { EnergyCard } from "./features/energy/energy-card.tsx";
 import { LightingCard } from "./features/lighting/lighting-card.tsx";
+import { NetworkCard } from "./features/network/network-card.tsx";
 import { WeatherBackground } from "./features/weather/weather-background.tsx";
 import { WeatherCard } from "./features/weather/weather-card.tsx";
 
@@ -34,6 +35,7 @@ export function App() {
 						<DoorCard />
 						<BatteriesCard />
 						<EnergyCard />
+						<NetworkCard />
 						{/* JournalCard is ready but hidden, as in Laravel: nothing reads the journal. */}
 					</div>
 				</div>

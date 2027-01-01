@@ -25,6 +25,7 @@ const snapshot: LiveMessage = {
 	buildId: "build-1",
 	home: { connected: true, rooms: [], devices: [] },
 	sun: [],
+	network: { isConfigured: false, rate: null },
 };
 const status: LiveMessage = { type: "home-assistant.status", connected: false };
 

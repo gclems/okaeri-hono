@@ -17,6 +17,7 @@ import {
 } from "./home-assistant/fake-home-assistant.ts";
 import { noJournal } from "./journal/no-journal.ts";
 import { noSun } from "./sun/no-sun.ts";
+import { noNetwork } from "./unifi/no-network.ts";
 
 const HOST = "okaeri.example.ts.net";
 
@@ -104,7 +105,13 @@ async function start(overrides: Partial<Timings> = {}) {
 		homeAssistantHealth: () => ({ connected: true, ...home.counts() }),
 		commands: { home, send: homeAssistant.send },
 		journal: { home, journal: noJournal },
-		live: { home, sun: noSun, journal: noJournal, stopping: stopping.signal },
+		live: {
+			home,
+			sun: noSun,
+			network: noNetwork,
+			journal: noJournal,
+			stopping: stopping.signal,
+		},
 		onError: log.error,
 		hosts: { allowed: [], onRefused: () => {} },
 	});

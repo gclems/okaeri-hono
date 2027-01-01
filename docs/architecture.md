@@ -37,6 +37,7 @@ shared/
   api.ts                appels du front : méthode, adresse, schéma
   paris-date.ts         jour et heure à Paris
   sun.ts                phases du soleil
+  network.ts            débit du réseau
   devices.ts            types des appareils affichés
   live-messages.ts      messages du flux en direct
 web/
@@ -129,17 +130,35 @@ Les événements de plus de 7 jours sont effacés au démarrage et chaque jour �
 
 `sun` garde les phases du soleil de 7 jours avant à 7 jours après. Il ne demande à MET Norway que les jours manquants, l'un après l'autre, au démarrage et chaque jour à 4 h. Après un refus (`403` ou `429`), il attend au moins une heure. Les coordonnées ne sont jamais écrites dans les logs. Aucune carte n'affiche encore ces phases.
 
+## Le réseau
+
+`unifi` lit le débit du routeur toutes les 2 secondes, une demande à la fois, et le pousse aux écrans. Sans `UNIFY_URL` ni `UNIFY_API_KEY`, il ne demande rien et la carte le dit.
+
+- Le premier site et le premier appareil sont lus, comme dans Laravel. Si cet appareil ne donne pas de débit, le premier qui en donne un le remplace, pour 10 minutes au plus. Les identifiants sont gardés en mémoire, et cherchés à nouveau si la console ne les connaît plus.
+- Les 100 dernières mesures restent en mémoire, sans table (F11) : tous les écrans voient les mêmes moyennes. Après plus de 30 secondes sans mesure, elles repartent de zéro : une moyenne porte toujours sur une période sans trou.
+- Après un échec, le dernier débit reste affiché et son âge augmente. Les essais s'espacent jusqu'à une minute, et chaque erreur est dite une fois dans les logs.
+- Le serveur donne l'âge de la mesure, et non sa date : l'écran y ajoute le temps écoulé, sans se fier à son horloge.
+- La console signe elle-même son certificat. Il est accepté sans vérification, mais seulement par `unifi-request.ts` : un test interdit cette exception ailleurs. Okaeri ne peut donc pas reconnaître un appareil du réseau local qui se ferait passer pour la console. Les redirections ne sont pas suivies, pour que la clé ne parte pas vers une autre adresse.
+
+Le nom et le mot de passe du Wi-Fi ne sont lus que sur demande. Ils ne sont ni gardés, ni écrits dans les logs, ni envoyés dans le flux. Aucune route ne les donne encore.
+
 ## Un écran se connecte
 
 Le premier message est toujours un instantané complet (F4).
 
 ```ts
 type LiveMessage =
-	| { type: "snapshot"; buildId: string; home: HomeSnapshot; sun: SunPhase[] }
+	| {
+			type: "snapshot";
+			buildId: string;
+			home: HomeSnapshot;
+			sun: SunPhase[];
+			network: NetworkState;
+	  }
 	| { type: "device.updated"; device: Device }
 	| { type: "device.removed"; deviceId: string }
 	| { type: "rooms.updated"; rooms: Room[] }
-	| { type: "network.updated"; network: NetworkRate }
+	| { type: "network.updated"; network: NetworkState }
 	| { type: "sun.updated"; phases: SunPhase[] }
 	| { type: "journal.updated" }
 	| { type: "home-assistant.status"; connected: boolean };

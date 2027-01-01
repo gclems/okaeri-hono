@@ -17,6 +17,9 @@
 	--color-temperature-excessive: var(--temperature-excessive);
 	--color-temperature-low: var(--temperature-low);
 
+	--color-download: var(--download);
+	--color-upload: var(--upload);
+
 	--color-weather-alert-yellow: var(--weather-alert-yellow);
 	--color-weather-alert-yellow-foreground: var(
 		--weather-alert-yellow-foreground

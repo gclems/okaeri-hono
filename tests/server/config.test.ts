@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readConfig } from "../../server/config.ts";
 
 const required = {
@@ -21,6 +21,7 @@ it("uses defaults for local development", () => {
 			userAgent: "Okaeri/dev",
 			place: { latitude: 48.8566, longitude: 2.3522 },
 		},
+		unifi: null,
 	});
 });
 
@@ -114,4 +115,51 @@ it("rejects a wrong place without repeating it", () => {
 	expect(() =>
 		readConfig({ ...required, MET_NO_USER_AGENT: "Okaeri é" }),
 	).toThrow(/MET_NO_USER_AGENT/);
+});
+
+describe("the UniFi console", () => {
+	const read = (UNIFY_URL?: string, UNIFY_API_KEY?: string) =>
+		readConfig({ ...required, UNIFY_URL, UNIFY_API_KEY }).unifi;
+
+	it("is optional, and an empty value counts as absent", () => {
+		expect(read()).toBeNull();
+		expect(read("", " ")).toBeNull();
+	});
+
+	it.each([
+		["https://192.0.2.1", "https://192.0.2.1"],
+		[" https://unifi.example.org:8443/ ", "https://unifi.example.org:8443"],
+		["https://[2001:db8::1]", "https://[2001:db8::1]"],
+	])("is found at %s", (address, url) => {
+		expect(read(address, "secret-key")).toEqual({ url, apiKey: "secret-key" });
+	});
+
+	it.each([
+		["http://private.example", /UNIFY_URL/],
+		["private.example", /UNIFY_URL/],
+		["https://user:secret@private.example", /UNIFY_URL/],
+		["https://private.example?key=1", /UNIFY_URL/],
+		["https://private.example:99999", /UNIFY_URL/],
+	])("rejects the address %s without repeating it", (address, name) => {
+		expect(() => read(address, "secret-key")).toThrow(name);
+		expect(() => read(address, "secret-key")).not.toThrow(
+			/private\.example|secret/,
+		);
+	});
+
+	it("needs both variables, and says which one is missing", () => {
+		const url = "https://private.example";
+		expect(() => read(url, "")).toThrow(/with UNIFY_URL.*\n.*at UNIFY_API_KEY/);
+		expect(() => read("", "secret-key")).toThrow(
+			/with UNIFY_API_KEY.*\n.*at UNIFY_URL/,
+		);
+		expect(() => read(url)).not.toThrow(/private\.example/);
+		expect(() => read("", "secret-key")).not.toThrow(/secret-key/);
+	});
+
+	it("rejects a key that no header could hold, without repeating it", () => {
+		const withKey = () => read("https://private.example", "clé\nsecrète");
+		expect(withKey).toThrow(/UNIFY_API_KEY/);
+		expect(withKey).not.toThrow(/secrète/);
+	});
 });

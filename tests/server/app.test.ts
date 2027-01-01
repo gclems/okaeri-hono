@@ -6,6 +6,7 @@ import { createHomeState } from "../../server/home/home-state.ts";
 import { createApp } from "../../server/http/app.ts";
 import { noJournal } from "./journal/no-journal.ts";
 import { noSun } from "./sun/no-sun.ts";
+import { noNetwork } from "./unifi/no-network.ts";
 
 let webRoot: string;
 
@@ -36,6 +37,7 @@ function app(checkDatabase = () => {}, onError = vi.fn()) {
 		live: {
 			home: createHomeState(),
 			sun: noSun,
+			network: noNetwork,
 			journal: noJournal,
 			stopping: new AbortController().signal,
 		},

@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { connect } from "node:net";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { SunChange } from "#shared/live-messages.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NetworkChange, SunChange } from "#shared/live-messages.ts";
 import { createApp } from "../../../server/http/app.ts";
 import type { LiveOptions } from "../../../server/http/live.ts";
 import {
@@ -11,6 +11,7 @@ import {
 import { createHome, hueDevice, stateOf } from "../home/create-home.ts";
 import { noJournal } from "../journal/no-journal.ts";
 import { noSun } from "../sun/no-sun.ts";
+import { noNetwork } from "../unifi/no-network.ts";
 import { LiveReader } from "./live-reader.ts";
 
 let home: ReturnType<typeof createHome>;
@@ -69,6 +70,7 @@ function createLiveApp(overrides: Partial<LiveOptions> = {}) {
 		live: {
 			home,
 			sun: noSun,
+			network: noNetwork,
 			journal: noJournal,
 			stopping: stopping.signal,
 			...overrides,
@@ -240,4 +242,61 @@ it("sends the sun with the snapshot, then each time it changes", async () => {
 	await vi.waitFor(() => expect(reader.messages[1]).toEqual(change));
 	reader.close();
 	await vi.waitFor(() => expect(listeners.size).toBe(0));
+});
+
+describe("the network", () => {
+	const network = {
+		isConfigured: true,
+		rate: {
+			download: 8_000,
+			upload: 800,
+			averageDownload: 4_000,
+			averageUpload: 400,
+			coveredMs: 2_000,
+			ageMs: 1_500,
+		},
+	};
+	const change: NetworkChange = {
+		type: "network.updated",
+		network: { ...network, rate: { ...network.rate, ageMs: 0 } },
+	};
+
+	function follow() {
+		const listeners = new Set<(change: NetworkChange) => void>();
+		return {
+			network: {
+				state: () => network,
+				subscribe: (listener: (change: NetworkChange) => void) => {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+			},
+			count: () => listeners.size,
+			tell: () => {
+				for (const listener of listeners) listener(change);
+			},
+		};
+	}
+
+	it("comes with the snapshot, then each time it is measured", async () => {
+		const { tell, count, ...options } = follow();
+		const reader = await open(await listen(options));
+		await vi.waitFor(() => expect(reader.messages).toHaveLength(1));
+		expect(reader.messages[0]).toMatchObject({ type: "snapshot", network });
+		tell();
+		await vi.waitFor(() => expect(reader.messages[1]).toEqual(change));
+		reader.close();
+		await vi.waitFor(() => expect(count()).toBe(0));
+	});
+
+	it("does not pile up for a frozen screen, which is cut", async () => {
+		const { tell, count, ...options } = follow();
+		const app = createLiveApp({ ...options, maxPendingBytes: 5_000 });
+		// Nobody reads this answer.
+		await app.request("/api/live", { headers });
+		expect(count()).toBe(1);
+		for (let index = 0; index < 50; index += 1) tell();
+		expect(count()).toBe(0);
+		expect(onError).toHaveBeenCalledOnce();
+	});
 });

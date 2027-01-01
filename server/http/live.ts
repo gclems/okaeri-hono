@@ -8,10 +8,12 @@ import {
 import type { HomeState } from "../home/home-state.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { Sun } from "../sun/sun.ts";
+import type { Network } from "../unifi/network.ts";
 
 export type LiveOptions = {
 	home: Pick<HomeState, "snapshot" | "subscribe">;
 	sun: Pick<Sun, "phases" | "subscribe">;
+	network: Pick<Network, "state" | "subscribe">;
 	journal: Pick<Journal, "subscribe">;
 	/** Version of the running build: a screen that loaded another one reloads. */
 	buildId: string;
@@ -54,6 +56,7 @@ function openStream(
 	{
 		home,
 		sun,
+		network,
 		journal,
 		buildId,
 		stopping,
@@ -87,8 +90,8 @@ function openStream(
 				stopping.addEventListener("abort", onStopping);
 				// In the same tick as the snapshot, so that no change is missed.
 				const follow = (change: LiveMessage) => send(encode(change));
-				const unsubscribers = [home, sun, journal].map(({ subscribe }) =>
-					subscribe(follow),
+				const unsubscribers = [home, sun, network, journal].map(
+					({ subscribe }) => subscribe(follow),
 				);
 				release = () => {
 					clearInterval(timer);
@@ -101,6 +104,7 @@ function openStream(
 						buildId,
 						home: home.snapshot(),
 						sun: sun.phases(),
+						network: network.state(),
 					}),
 				);
 			},

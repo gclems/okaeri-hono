@@ -28,7 +28,26 @@ const optional = <Schema extends z.ZodType>(schema: Schema) =>
 		schema,
 	);
 
-const environment = z.object({
+/**
+ * Of the UniFi console. Always https: its key must not cross the network in
+ * clear. The final slash goes, since paths follow.
+ */
+const consoleUrl = z
+	.string()
+	.trim()
+	.refine((text) => {
+		const url = URL.parse(text);
+		return (
+			url?.protocol === "https:" &&
+			!url.username &&
+			!url.password &&
+			!/[?#\s]/.test(text)
+		);
+	}, "Expected https://, a host and an optional port")
+	.transform((text) => text.replace(/\/+$/, ""))
+	.optional();
+
+const knownVariables = z.object({
 	HOME_ASSISTANT_URL: z
 		.string()
 		.trim()
@@ -53,7 +72,30 @@ const environment = z.object({
 	MET_NO_URL: optional(
 		z.url().default("https://api.met.no/weatherapi/sunrise/3.0/sun"),
 	),
+	// Same names as the Laravel version, for the same reason.
+	UNIFY_URL: optional(consoleUrl),
+	UNIFY_API_KEY: optional(
+		z
+			.string()
+			.trim()
+			.regex(/^[!-~]+$/, "Expected letters without accents nor spaces")
+			.optional(),
+	),
 });
+
+const environment = knownVariables.superRefine(
+	({ UNIFY_URL, UNIFY_API_KEY }, context) => {
+		if (!UNIFY_URL === !UNIFY_API_KEY) return;
+		const [missing, given] = UNIFY_URL
+			? ["UNIFY_API_KEY", "UNIFY_URL"]
+			: ["UNIFY_URL", "UNIFY_API_KEY"];
+		context.addIssue({
+			code: "custom",
+			path: [missing],
+			message: `Expected with ${given}, or neither of them`,
+		});
+	},
+);
 
 export type Config = {
 	homeAssistant: {
@@ -72,6 +114,8 @@ export type Config = {
 		/** Sensitive: never logged. */
 		place: { latitude: number; longitude: number };
 	};
+	/** Null when it is not used. Both are sensitive: never logged. */
+	unifi: { url: string; apiKey: string } | null;
 };
 
 /** Reads the configuration, or fails with every invalid variable listed. */
@@ -82,8 +126,12 @@ export function readConfig(
 	if (!result.success) {
 		throw new Error(`Invalid configuration\n${z.prettifyError(result.error)}`);
 	}
-	const { HOME_ASSISTANT_SCHEME: scheme, HOME_ASSISTANT_URL: address } =
-		result.data;
+	const {
+		HOME_ASSISTANT_SCHEME: scheme,
+		HOME_ASSISTANT_URL: address,
+		UNIFY_URL: unifiUrl,
+		UNIFY_API_KEY: unifiKey,
+	} = result.data;
 	return {
 		homeAssistant: {
 			url: `${scheme}://${address}/api/websocket`,
@@ -102,5 +150,6 @@ export function readConfig(
 				longitude: result.data.LONGITUDE,
 			},
 		},
+		unifi: unifiUrl && unifiKey ? { url: unifiUrl, apiKey: unifiKey } : null,
 	};
 }
