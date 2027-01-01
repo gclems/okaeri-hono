@@ -166,7 +166,13 @@ it("tells about each refused host once, and never fills the log", async () => {
 	await ask("evil.example");
 	await ask("EVIL.example");
 	await app.request("/");
-	expect(onRefused.mock.calls).toEqual([["evil.example"], [null]]);
+	expect(onRefused.mock.calls).toEqual([
+		["evil.example", false],
+		[null, false],
+	]);
 	for (let index = 0; index < 100; index += 1) await ask(`${index}.example`);
 	expect(onRefused).toHaveBeenCalledTimes(20);
+	// Said once, with the last one.
+	const last = onRefused.mock.calls.filter(([, isLast]) => isLast);
+	expect(last).toEqual([["17.example", true]]);
 });

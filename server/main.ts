@@ -29,12 +29,16 @@ const app = createApp({
 	},
 	hosts: {
 		allowed: config.allowedHosts,
-		onRefused: (host) =>
+		onRefused: (host, isLast) => {
 			log.error(
 				"Host refused",
 				"If this address is yours, add its name to OKAERI_ALLOWED_HOSTS",
 				{ host },
-			),
+			);
+			if (isLast) {
+				log.info("Too many refused hosts: no other will be logged");
+			}
+		},
 	},
 	live: { home, stopping: stopping.signal },
 	onError: log.error,

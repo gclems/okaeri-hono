@@ -46,8 +46,11 @@ export function isAllowedHost(
 export type HostOptions = {
 	/** In addition to private ones: exact names, in lower case. */
 	allowed: readonly string[];
-	/** Called once per refused host, or null when there was none. */
-	onRefused: (host: string | null) => void;
+	/**
+	 * Called once per refused host, or null when there was none. The last call
+	 * says so: there are too many, and the next ones will not be told.
+	 */
+	onRefused: (host: string | null, isLast: boolean) => void;
 };
 
 /**
@@ -65,7 +68,7 @@ export function checkHost({
 		const known = host?.slice(0, MAX_HOST_LENGTH).toLowerCase();
 		if (!refused.has(known) && refused.size < MAX_LOGGED_HOSTS) {
 			refused.add(known);
-			onRefused(known ?? null);
+			onRefused(known ?? null, refused.size === MAX_LOGGED_HOSTS);
 		}
 		c.header("Cache-Control", "no-store");
 		return c.text(
