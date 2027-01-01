@@ -1,19 +1,31 @@
 import { readConfig } from "./config.ts";
 import { openDatabase } from "./db/database.ts";
+import { createHomeState } from "./home/home-state.ts";
+import { startHomeAssistant } from "./home-assistant/client.ts";
 import { createApp } from "./http/app.ts";
 import { startServer } from "./http/server.ts";
 import { log } from "./lib/log.ts";
 
 const config = readConfig(process.env);
 const database = openDatabase(config.databasePath);
+const home = createHomeState();
 const app = createApp({
 	version: config.version,
 	webRoot: "dist",
 	checkDatabase: database.check,
+	homeAssistantHealth: () => ({
+		connected: home.isConnected(),
+		...home.counts(),
+	}),
 	onError: log.error,
 });
 const server = await startServer(app, config.port);
 log.info("Okaeri started", { port: server.port, version: config.version });
+const homeAssistant = startHomeAssistant({
+	...config.homeAssistant,
+	home,
+	log,
+});
 
 let isStopping = false;
 
@@ -21,9 +33,11 @@ async function stop(signal: string): Promise<void> {
 	if (isStopping) return;
 	isStopping = true;
 	log.info("Okaeri stopping", { signal });
-	await server.stop();
+	await Promise.all([server.stop(), homeAssistant.stop()]);
 	database.close();
 	log.info("Okaeri stopped");
+	// A socket whose other end vanished never finishes closing.
+	process.exit();
 }
 
 process.on("SIGTERM", stop);

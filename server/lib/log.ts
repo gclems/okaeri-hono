@@ -20,3 +20,5 @@ export const log = {
 			error: error instanceof Error ? error.stack : String(error),
 		}),
 };
+
+export type Log = typeof log;

@@ -3,7 +3,12 @@
 set -eu
 
 image="$1"
-container=$(docker run --detach --init "$image")
+# Nothing answers on this address: the server must be healthy all the same.
+container=$(docker run --detach --init \
+	--env HOME_ASSISTANT_URL=127.0.0.1:1 \
+	--env HOME_ASSISTANT_SCHEME=ws \
+	--env HOME_ASSISTANT_TOKEN=dummy \
+	"$image")
 trap 'docker rm --force --volumes "$container" >/dev/null' EXIT
 
 status=starting

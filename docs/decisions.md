@@ -22,8 +22,8 @@ La colonne « Actif » dit quand le garde-fou existe réellement. Les étapes so
 
 | N°  | Décision                                                                               | Raison                                                   | Garde-fou                               | Actif   |
 | --- | -------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------- | ------- |
-| F2  | Home Assistant est la source de vérité ; l'état courant vit en mémoire                 | Home Assistant le renvoie en entier à chaque connexion   | Test de redémarrage sans base           | Étape 2 |
-| F3  | Identifiants de Home Assistant partout                                                 | Pas de table de correspondance                           | Types partagés                          | Étape 2 |
+| F2  | Home Assistant est la source de vérité ; l'état courant vit en mémoire                 | Home Assistant le renvoie en entier à chaque connexion   | Test de redémarrage sans base           | Oui     |
+| F3  | Identifiants de Home Assistant partout                                                 | Pas de table de correspondance                           | Types partagés                          | Étape 3 |
 | F4  | Flux SSE à sens unique, instantané complet à chaque connexion                          | Un écran ne garde jamais un état ancien                  | Test de coupure et de reprise           | Étape 3 |
 | F13 | Le serveur répond avant que Home Assistant soit joignable, et ferme les flux à l'arrêt | Un écran peut afficher la coupure ; l'arrêt reste rapide | Test de démarrage et d'arrêt            | Étape 3 |
 | F14 | Dates calculées en `Europe/Paris`                                                      | En UTC, « aujourd'hui » est faux autour de minuit        | Tests à minuit et au changement d'heure | Étape 6 |
