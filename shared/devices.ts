@@ -129,6 +129,77 @@ export const car = z.object({
 		.nullable(),
 });
 
+/** As Home Assistant names them. Anything else is unknown. */
+export const weatherCondition = z.enum([
+	"sunny",
+	"clear-night",
+	"partlycloudy",
+	"cloudy",
+	"fog",
+	"windy",
+	"windy-variant",
+	"rainy",
+	"pouring",
+	"lightning",
+	"lightning-rainy",
+	"hail",
+	"snowy",
+	"snowy-rainy",
+	"exceptional",
+]);
+
+export const alertLevel = z.enum(["green", "yellow", "orange", "red"]);
+
+const forecast = {
+	condition: weatherCondition.nullable(),
+	temperature: optionalMeasurement,
+	humidity: percentage,
+};
+
+export const hourlyForecast = z.object({
+	/** UTC, always written the same way: sorting the texts sorts the hours. */
+	at: z.iso.datetime(),
+	...forecast,
+});
+
+export const dailyForecast = z.object({
+	/** Day in Paris. Its temperature is the highest one. */
+	date: z.iso.date(),
+	...forecast,
+	lowTemperature: optionalMeasurement,
+});
+
+export const weather = z.object({
+	type: z.literal("weather"),
+	...common,
+	condition: weatherCondition.nullable(),
+	temperature: optionalMeasurement,
+	humidity: optionalMeasurement,
+	pressure: optionalMeasurement,
+	windSpeed: optionalMeasurement,
+	windGust: optionalMeasurement,
+	/** Of the whole day. */
+	precipitation: optionalMeasurement,
+	cloudCover: percentage,
+	freezeChance: percentage,
+	rainChance: percentage,
+	snowChance: percentage,
+	uvIndex: z.number().nullable(),
+	alert: z
+		.object({
+			level: alertLevel.nullable(),
+			/** Named by Météo-France, as in "Orages". */
+			risks: z.array(z.object({ name: z.string(), level: alertLevel })),
+		})
+		.nullable(),
+	minTemperature: optionalMeasurement,
+	maxTemperature: optionalMeasurement,
+	/** From midnight to the end of tomorrow, in order. */
+	hourlyForecasts: z.array(hourlyForecast),
+	/** From today on, in order. */
+	dailyForecasts: z.array(dailyForecast),
+});
+
 /** What a card can display. One more type of device is one more member. */
 export const device = z.discriminatedUnion("type", [
 	lightBulb,
@@ -137,6 +208,7 @@ export const device = z.discriminatedUnion("type", [
 	switchDevice,
 	electricityMeter,
 	car,
+	weather,
 ]);
 
 export type Room = z.infer<typeof room>;
@@ -147,4 +219,9 @@ export type Measurement = z.infer<typeof measurement>;
 export type ClimateSensor = z.infer<typeof climateSensor>;
 export type ElectricityMeter = z.infer<typeof electricityMeter>;
 export type Car = z.infer<typeof car>;
+export type WeatherCondition = z.infer<typeof weatherCondition>;
+export type AlertLevel = z.infer<typeof alertLevel>;
+export type HourlyForecast = z.infer<typeof hourlyForecast>;
+export type DailyForecast = z.infer<typeof dailyForecast>;
+export type Weather = z.infer<typeof weather>;
 export type Device = z.infer<typeof device>;

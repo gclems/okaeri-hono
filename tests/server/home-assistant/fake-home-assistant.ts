@@ -12,7 +12,11 @@ export type ServiceCall = {
 	service: string;
 	service_data?: Record<string, unknown>;
 	target?: Record<string, unknown>;
+	return_response?: boolean;
 };
+
+/** A read, which Home Assistant offers as a service. */
+export type ForecastRead = { entityId: string; kind: "hourly" | "daily" };
 
 type Message = { id: number; type: string; event_type?: string };
 type Client = {
@@ -112,6 +116,15 @@ export class FakeHomeAssistant {
 		accept: () => void,
 		refuse: (code: string, message: string) => void,
 	) => void = (_, accept) => accept();
+	/** Forecasts of every weather entity, in the shape Home Assistant uses. */
+	forecasts: Record<ForecastRead["kind"], unknown> = { hourly: [], daily: [] };
+	/** Forecasts asked for since the beginning. They are not commands. */
+	forecastReads: ForecastRead[] = [];
+	/** Called at each of them. Return false to answer yourself. */
+	onForecasts: (
+		read: ForecastRead,
+		answer: (forecast: unknown) => void,
+	) => boolean = () => true;
 	/** Every message received since the beginning. */
 	received: string[] = [];
 	connections = 0;
@@ -242,8 +255,22 @@ export class FakeHomeAssistant {
 			return;
 		}
 		if (type === "call_service") {
-			const { domain, service, service_data, target } =
+			const { domain, service, service_data, target, return_response } =
 				message as unknown as ServiceCall;
+			if (service === "get_forecasts" && return_response) {
+				const entityId = String(target?.entity_id);
+				const kind = service_data?.type as ForecastRead["kind"];
+				const give = (forecast: unknown) =>
+					answer({
+						context: { id: "01J" },
+						response: { [entityId]: { forecast } },
+					});
+				this.forecastReads.push({ entityId, kind });
+				if (this.onForecasts({ entityId, kind }, give)) {
+					give(this.forecasts[kind]);
+				}
+				return;
+			}
 			const call = { domain, service, service_data, target };
 			this.serviceCalls.push(JSON.parse(JSON.stringify(call)));
 			this.onService(

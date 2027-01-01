@@ -2,10 +2,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { EntityState, HomeState } from "../home/home-state.ts";
 import type { Log } from "../lib/log.ts";
+import { waitBeforeRetry } from "../lib/retry.ts";
 import { answerWithin, type Connection } from "./connection.ts";
 import { type List, lists, parseStateChange } from "./messages.ts";
 import { readList } from "./read-list.ts";
-import { type Timings, waitBeforeRetry } from "./timings.ts";
+import type { Timings } from "./timings.ts";
 
 type Options = {
 	connection: Connection;

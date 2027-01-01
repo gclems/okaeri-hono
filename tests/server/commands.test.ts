@@ -15,6 +15,7 @@ import {
 	state,
 	TOKEN,
 } from "./home-assistant/fake-home-assistant.ts";
+import { noSun } from "./sun/no-sun.ts";
 
 const HOST = "okaeri.example.ts.net";
 
@@ -101,7 +102,7 @@ async function start(overrides: Partial<Timings> = {}) {
 		checkDatabase: () => {},
 		homeAssistantHealth: () => ({ connected: true, ...home.counts() }),
 		commands: { home, send: homeAssistant.send },
-		live: { home, stopping: stopping.signal },
+		live: { home, sun: noSun, stopping: stopping.signal },
 		onError: log.error,
 		hosts: { allowed: [], onRefused: () => {} },
 	});

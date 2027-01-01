@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { device, room } from "./devices.ts";
+import { sunPhase } from "./sun.ts";
 
 /** All a screen needs. The `input_*` helpers are left out on purpose (T3). */
 const homeSnapshot = z.object({
@@ -21,19 +22,28 @@ const homeChange = z.discriminatedUnion("type", [
 	}),
 ]);
 
+const sunChange = z.object({
+	type: z.literal("sun.updated"),
+	phases: z.array(sunPhase),
+});
+
 const snapshot = z.object({
 	type: z.literal("snapshot"),
 	buildId: z.string(),
 	home: homeSnapshot,
+	/** From the past to the future, without the days that are not known. */
+	sun: z.array(sunPhase),
 });
 
 export const liveMessage = z.discriminatedUnion("type", [
 	snapshot,
 	...homeChange.options,
+	sunChange,
 ]);
 
 export type HomeSnapshot = z.infer<typeof homeSnapshot>;
 export type HomeChange = z.infer<typeof homeChange>;
+export type SunChange = z.infer<typeof sunChange>;
 export type LiveMessage = z.infer<typeof liveMessage>;
 
 /**

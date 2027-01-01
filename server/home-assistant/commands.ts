@@ -30,8 +30,6 @@ export type Call = {
 	finished: Promise<unknown>;
 };
 
-export type CommandSender = ReturnType<typeof createCommandSender>;
-
 /**
  * Service call of each command. Services are written here in full, and never
  * come from a request: the lock has a single one (F9).

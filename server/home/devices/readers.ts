@@ -23,6 +23,15 @@ export const byDomainAndSuffix = (
 	read: (entity) => entity,
 });
 
+/** The same entity, found by its ending alone. */
+export const anyPrefix = <Value>({
+	find,
+	read,
+}: Reader<Value>): Reader<Value> => ({
+	find: (among) => find({ ...among, bySuffix: among.byEnding }),
+	read,
+});
+
 // Every reader below gives null for what is missing or not known (C8).
 
 /** A number and its unit. */

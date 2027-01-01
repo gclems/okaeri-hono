@@ -6,9 +6,11 @@ import {
 	type LiveMessage,
 } from "#shared/live-messages.ts";
 import type { HomeState } from "../home/home-state.ts";
+import type { Sun } from "../sun/sun.ts";
 
 export type LiveOptions = {
 	home: Pick<HomeState, "snapshot" | "subscribe">;
+	sun: Pick<Sun, "phases" | "subscribe">;
 	/** Version of the running build: a screen that loaded another one reloads. */
 	buildId: string;
 	/** Aborted when the server stops: streams would otherwise hold it back. */
@@ -49,6 +51,7 @@ export function createLiveHandler(options: LiveOptions) {
 function openStream(
 	{
 		home,
+		sun,
 		buildId,
 		stopping,
 		onError,
@@ -80,13 +83,21 @@ function openStream(
 				const timer = setInterval(() => send(heartbeat), heartbeatMs);
 				stopping.addEventListener("abort", onStopping);
 				// In the same tick as the snapshot, so that no change is missed.
-				const unsubscribe = home.subscribe((change) => send(encode(change)));
+				const follow = (change: LiveMessage) => send(encode(change));
+				const unsubscribers = [home.subscribe(follow), sun.subscribe(follow)];
 				release = () => {
 					clearInterval(timer);
 					stopping.removeEventListener("abort", onStopping);
-					unsubscribe();
+					for (const unsubscribe of unsubscribers) unsubscribe();
 				};
-				send(encode({ type: "snapshot", buildId, home: home.snapshot() }));
+				send(
+					encode({
+						type: "snapshot",
+						buildId,
+						home: home.snapshot(),
+						sun: sun.phases(),
+					}),
+				);
 			},
 			cancel: () => release(),
 		},

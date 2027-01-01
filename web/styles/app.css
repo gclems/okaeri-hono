@@ -17,6 +17,18 @@
 	--color-temperature-excessive: var(--temperature-excessive);
 	--color-temperature-low: var(--temperature-low);
 
+	--color-weather-alert-yellow: var(--weather-alert-yellow);
+	--color-weather-alert-yellow-foreground: var(
+		--weather-alert-yellow-foreground
+	);
+	--color-weather-alert-orange: var(--weather-alert-orange);
+	--color-weather-alert-orange-foreground: var(
+		--weather-alert-orange-foreground
+	);
+	--color-weather-alert-red: var(--weather-alert-red);
+	--color-weather-alert-red-foreground: var(--weather-alert-red-foreground);
+
+	--animate-blink: blink 2s step-end infinite;
 	--animate-charging: charging 1.5s ease-out infinite;
 
 	--color-db-foreground: var(--db-foreground);
@@ -124,6 +136,13 @@ body {
 	.leaflet-control-attribution,
 	.leaflet-control-attribution a {
 		@apply bg-background text-foreground;
+	}
+}
+
+/* The colon of the clock. */
+@keyframes blink {
+	50% {
+		opacity: 0;
 	}
 }
 

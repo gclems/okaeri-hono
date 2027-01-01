@@ -129,6 +129,43 @@ export const samples = {
 			],
 		},
 	},
+	weather: {
+		device: hueDevice("weather", {
+			name: "Ville inventée",
+			areaId: null,
+			manufacturer: "Météo-France",
+			model: "Météo-France mobile API",
+			isVirtual: true,
+		}),
+		states: {
+			"weather.ville_inventee": [
+				"partlycloudy",
+				{ temperature: 11, temperature_unit: "°C", humidity: 71 },
+			],
+			"sensor.ville_inventee_temperature": ["11.4", "°C"],
+			"sensor.ville_inventee_humidity": ["71", "%"],
+			"sensor.ville_inventee_pressure": ["1019.6", "hPa"],
+			"sensor.ville_inventee_wind_speed": ["18", "km/h"],
+			"sensor.ville_inventee_wind_gust": ["36", "km/h"],
+			"sensor.ville_inventee_daily_precipitation": ["1.2", "mm"],
+			"sensor.ville_inventee_cloud_cover": ["40", "%"],
+			"sensor.ville_inventee_freeze_chance": ["0", "%"],
+			"sensor.ville_inventee_rain_chance": ["30", "%"],
+			"sensor.ville_inventee_snow_chance": ["5", "%"],
+			"sensor.ville_inventee_uv": ["3", "UV index"],
+			"sensor.ville_inventee_next_rain": "unknown",
+			// Named after the department: no prefix is shared by all entities.
+			"sensor.00_weather_alert": [
+				"Orange",
+				{
+					attribution: "Invented",
+					"Vent violent": "Jaune",
+					Orages: "Orange",
+					Inondation: "Vert",
+				},
+			],
+		},
+	},
 	door_lock: {
 		device: hueDevice("door", {
 			name: "Porte",

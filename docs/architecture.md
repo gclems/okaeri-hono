@@ -32,9 +32,11 @@ server/
   unifi/                débit et accès Wi-Fi
   http/                 routes Hono et flux SSE
   db/                   schéma Drizzle et migrations
-  lib/                  supervision, logs
+  lib/                  logs, nouveaux essais, horloge de Paris
 shared/
   api.ts                appels du front : méthode, adresse, schéma
+  paris-date.ts         jour et heure à Paris
+  sun.ts                phases du soleil
   devices.ts            types des appareils affichés
   live-messages.ts      messages du flux en direct
 web/
@@ -92,7 +94,8 @@ export const aqaraDoorLock = defineDevice({
 - La recherche par suffixe gère le cas où Home Assistant ajoute `_2` à toutes les entités d'un appareil.
 - Une valeur `unavailable` ou `unknown` devient `null` (C8).
 - Une erreur dans la lecture ou dans `project` est signalée dans les logs et l'appareil est omis (C6).
-- La météo reçoit en plus ses prévisions, fournies à `home` par `weather` (C5).
+- Les entités de Météo-France n'ont pas de début commun : l'alerte porte le numéro du département, les autres le nom de la ville. `anyPrefix` les cherche par leur seule fin.
+- La météo reçoit en plus ses prévisions, fournies à `home` par `weather` (C5). C'est le troisième paramètre de `project`.
 
 ## Un état change
 
@@ -103,13 +106,21 @@ export const aqaraDoorLock = defineDevice({
 
 Au redémarrage, le journal compare l'état reçu au dernier événement connu. Un changement survenu pendant l'arrêt est enregistré à l'heure du redémarrage.
 
+## Les prévisions et le soleil
+
+`weather` demande les prévisions à Home Assistant dès que toute la maison est chargée, puis toutes les heures (par heure) et toutes les 6 heures (par jour). `get_forecasts` est un service, mais il ne fait que lire : il ne passe pas par les commandes, et aucune route n'y mène. Rien n'est demandé pendant une coupure.
+
+`weather` donne à `home` des listes prêtes : les heures de minuit à la fin de demain, les jours à partir d'aujourd'hui, le minimum et le maximum du jour. À minuit à Paris, il les recalcule sans attendre la prochaine réponse (F14). Les prévisions par jour restent en mémoire : après un redémarrage, elles sont inconnues jusqu'à la réponse de Home Assistant.
+
+`sun` garde les phases du soleil de 7 jours avant à 7 jours après. Il ne demande à MET Norway que les jours manquants, l'un après l'autre, au démarrage et chaque jour à 4 h. Après un refus (`403` ou `429`), il attend au moins une heure. Les coordonnées ne sont jamais écrites dans les logs. Aucune carte n'affiche encore ces phases.
+
 ## Un écran se connecte
 
 Le premier message est toujours un instantané complet (F4).
 
 ```ts
 type LiveMessage =
-	| { type: "snapshot"; buildId: string; home: HomeSnapshot }
+	| { type: "snapshot"; buildId: string; home: HomeSnapshot; sun: SunPhase[] }
 	| { type: "device.updated"; device: Device }
 	| { type: "device.removed"; deviceId: string }
 	| { type: "rooms.updated"; rooms: Room[] }
@@ -173,16 +184,18 @@ Cette protection compare la page et l'API, qui ont la même adresse. Elle ne suf
 | `hourly_forecasts` | Prévisions horaires                             | Depuis minuit, car Home Assistant ne redonne pas les heures passées |
 | `sun_phases`       | Lever, coucher, midi et minuit solaires         | 7 jours avant et après                                              |
 
-Les migrations s'appliquent au démarrage, avant d'accepter des connexions. Le journal se lit par pages, et seulement quand sa carte est affichée.
+Les migrations s'appliquent au démarrage, avant d'accepter des connexions. Si l'une échoue, rien n'est modifié et le serveur ne démarre pas. Après un changement de `server/db/schema.ts`, `npm run db:generate` écrit la migration, à committer avec lui.
+
+Les instants sont enregistrés en UTC, au format ISO, et les jours sous la forme `AAAA-MM-JJ`, à Paris. Le journal se lit par pages, et seulement quand sa carte est affichée.
 
 ## Pannes
 
-| Panne                          | Comportement                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------ |
-| Home Assistant coupé           | Reconnexion automatique ; les écrans gardent le dernier état et affichent la coupure |
-| UniFi ou MET Norway en erreur  | Nouvel essai de plus en plus espacé ; le reste continue                              |
-| Écriture du journal impossible | Erreur dans les logs ; le direct continue                                            |
-| Erreur imprévue                | Arrêt, redémarrage par Docker, état rechargé depuis Home Assistant                   |
+| Panne                         | Comportement                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| Home Assistant coupé          | Reconnexion automatique ; les écrans gardent le dernier état et affichent la coupure |
+| UniFi ou MET Norway en erreur | Nouvel essai de plus en plus espacé ; le reste continue                              |
+| Écriture en base impossible   | Erreur dans les logs ; le direct continue                                            |
+| Erreur imprévue               | Arrêt, redémarrage par Docker, état rechargé depuis Home Assistant                   |
 
 ## Livraison
 

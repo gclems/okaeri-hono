@@ -4,6 +4,9 @@ import type { EntityState, HomeEntity } from "./home-state.ts";
 const isUnavailable = (value: string | null | undefined) =>
 	value === "unavailable" || value === "unknown";
 
+/** Added when another entity already has the same id. */
+const DUPLICATE = /_\d+$/;
+
 const localId = (entityId: string) => entityId.slice(entityId.indexOf(".") + 1);
 
 /** Looks among the entities of one device. */
@@ -31,10 +34,23 @@ export function findEntities(
 			: null;
 	};
 
+	const byEnding = (domain: string, ending: string) => {
+		const candidates = entities.filter(
+			({ id }) =>
+				id.startsWith(`${domain}.`) &&
+				localId(id).replace(DUPLICATE, "").endsWith(`_${ending}`),
+		);
+		// The shortest one: "x_temperature" rather than "x_apparent_temperature".
+		return describe(
+			candidates.toSorted((a, b) => a.id.length - b.id.length)[0],
+		);
+	};
+
 	return {
 		byDomain: (domain) =>
 			describe(entities.find(({ id }) => id.startsWith(`${domain}.`))),
 		bySuffix,
+		byEnding,
 	};
 }
 
@@ -56,7 +72,7 @@ function commonParts(localIds: string[]): {
 	while (prefix && !others.every((id) => `${id}_`.startsWith(prefix))) {
 		prefix = prefix.slice(0, prefix.lastIndexOf("_", prefix.length - 2) + 1);
 	}
-	const number = /_\d+$/.exec(first)?.[0] ?? "";
+	const number = DUPLICATE.exec(first)?.[0] ?? "";
 	const isShared = others.every((id) => id.endsWith(number));
 	return { prefix, duplicate: isShared ? number : "" };
 }

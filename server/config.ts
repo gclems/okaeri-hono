@@ -20,6 +20,14 @@ const allowedHosts = z
 		"Expected names separated by commas, without http://, port or *",
 	);
 
+/** Docker Compose gives an empty text for a variable that is not set. */
+const optional = <Schema extends z.ZodType>(schema: Schema) =>
+	z.preprocess(
+		(value) =>
+			typeof value === "string" && value.trim() === "" ? undefined : value,
+		schema,
+	);
+
 const environment = z.object({
 	HOME_ASSISTANT_URL: z
 		.string()
@@ -31,6 +39,20 @@ const environment = z.object({
 	DATABASE_PATH: z.string().min(1).default("data/okaeri.sqlite"),
 	OKAERI_ALLOWED_HOSTS: allowedHosts,
 	OKAERI_VERSION: z.string().min(1).default("dev"),
+	// Same names and same defaults as the Laravel version, which shares them.
+	LATITUDE: optional(z.coerce.number().min(-90).max(90).default(48.8566)),
+	LONGITUDE: optional(z.coerce.number().min(-180).max(180).default(2.3522)),
+	MET_NO_USER_AGENT: optional(
+		z
+			.string()
+			.trim()
+			.regex(/^[ -~]+$/, "Expected letters without accents")
+			.optional(),
+	),
+	// Only for tests, which must never reach the real one.
+	MET_NO_URL: optional(
+		z.url().default("https://api.met.no/weatherapi/sunrise/3.0/sun"),
+	),
 });
 
 export type Config = {
@@ -44,6 +66,12 @@ export type Config = {
 	/** Names that screens may use, besides those of a private network. */
 	allowedHosts: string[];
 	version: string;
+	metNorway: {
+		url: string;
+		userAgent: string;
+		/** Sensitive: never logged. */
+		place: { latitude: number; longitude: number };
+	};
 };
 
 /** Reads the configuration, or fails with every invalid variable listed. */
@@ -65,5 +93,14 @@ export function readConfig(
 		databasePath: result.data.DATABASE_PATH,
 		allowedHosts: result.data.OKAERI_ALLOWED_HOSTS,
 		version: result.data.OKAERI_VERSION,
+		metNorway: {
+			url: result.data.MET_NO_URL,
+			userAgent:
+				result.data.MET_NO_USER_AGENT ?? `Okaeri/${result.data.OKAERI_VERSION}`,
+			place: {
+				latitude: result.data.LATITUDE,
+				longitude: result.data.LONGITUDE,
+			},
+		},
 	};
 }

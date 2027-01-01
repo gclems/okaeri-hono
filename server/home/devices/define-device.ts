@@ -1,5 +1,5 @@
 import type { Device } from "#shared/devices.ts";
-import type { HomeDevice } from "../home-state.ts";
+import type { Forecasts, HomeDevice } from "../home-state.ts";
 import type { Reader } from "./readers.ts";
 
 export type FoundEntity = {
@@ -14,6 +14,8 @@ export type Find = {
 	byDomain: (domain: string) => FoundEntity | null;
 	/** By what follows the name of the device, as in `sensor.door_batterie`. */
 	bySuffix: (domain: string, suffix: string) => FoundEntity | null;
+	/** By its ending alone, for entities that are not all named after the device. */
+	byEnding: (domain: string, ending: string) => FoundEntity | null;
 };
 
 type Entities = Record<string, Reader<unknown>>;
@@ -31,7 +33,12 @@ export type DeviceDefinition<Read extends Entities = Entities> = {
 	 * What the screens see, or null when the device lacks the needed entity.
 	 * Written as a method, so that a list can hold every type of device.
 	 */
-	project(device: HomeDevice, values: Values<Read>): Device | null;
+	project(
+		device: HomeDevice,
+		values: Values<Read>,
+		/** Of a weather device (C5). Null until they are known. */
+		forecasts?: Forecasts | null,
+	): Device | null;
 };
 
 /** Everything Okaeri knows about one type of device (F5). */
@@ -44,10 +51,11 @@ export function projectDevice(
 	{ entities, project }: DeviceDefinition,
 	device: HomeDevice,
 	find: Find,
+	forecasts: Forecasts | null = null,
 ): Device | null {
 	const values = Object.entries(entities).map(([name, reader]) => [
 		name,
 		reader.read(reader.find(find)),
 	]);
-	return project(device, Object.fromEntries(values));
+	return project(device, Object.fromEntries(values), forecasts);
 }

@@ -15,6 +15,7 @@ const TYPES = {
 	climate: "climate_sensor",
 	meter: "electricity_meter",
 	car: "car",
+	weather: "weather",
 	door: "door_lock",
 };
 

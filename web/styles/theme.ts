@@ -1,17 +1,13 @@
-export type Theme = "day" | "night";
+import { parisHour } from "#shared/paris-date.ts";
 
-const parisHour = new Intl.DateTimeFormat("en-GB", {
-	hour: "2-digit",
-	hourCycle: "h23",
-	timeZone: "Europe/Paris",
-});
+export type Theme = "day" | "night";
 
 /**
  * Day from 7:00 to 19:00 in Paris, wherever the device thinks it is (F14).
  * `index.html` applies the same rule before the first paint.
  */
 export function themeAt(date: Date): Theme {
-	const hour = Number(parisHour.format(date));
+	const hour = parisHour(date);
 	return hour >= 7 && hour < 19 ? "day" : "night";
 }
 

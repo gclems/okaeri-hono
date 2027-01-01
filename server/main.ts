@@ -5,12 +5,31 @@ import { startHomeAssistant } from "./home-assistant/client.ts";
 import { createApp } from "./http/app.ts";
 import { startServer } from "./http/server.ts";
 import { log } from "./lib/log.ts";
+import { createMetNorway, roundPlace } from "./sun/met-norway.ts";
+import { startSun } from "./sun/sun.ts";
+import { createSunStore } from "./sun/sun-store.ts";
+import { createForecastStore } from "./weather/forecast-store.ts";
+import { startWeather } from "./weather/weather.ts";
 
 const config = readConfig(process.env);
 const database = openDatabase(config.databasePath);
 const home = createHomeState({
 	onDeviceError: (deviceId, error) =>
 		log.error("Device left out", error, { deviceId }),
+});
+// Before the server, so that the first screen gets what the database remembers.
+const stopWeather = startWeather({
+	home,
+	// Only called once connected, when the client below exists.
+	readForecasts: (entityId, kind) =>
+		homeAssistant.readForecasts(entityId, kind),
+	store: createForecastStore(database.queries),
+	log,
+});
+const sun = startSun({
+	readPhase: createMetNorway(config.metNorway),
+	store: createSunStore(database.queries, roundPlace(config.metNorway.place)),
+	log,
 });
 const stopping = new AbortController();
 const app = createApp({
@@ -40,7 +59,7 @@ const app = createApp({
 			}
 		},
 	},
-	live: { home, stopping: stopping.signal },
+	live: { home, sun, stopping: stopping.signal },
 	onError: log.error,
 });
 const server = await startServer(app, config.port);
@@ -58,6 +77,8 @@ async function stop(signal: string): Promise<void> {
 	isStopping = true;
 	log.info("Okaeri stopping", { signal });
 	stopping.abort();
+	stopWeather();
+	sun.stop();
 	await Promise.all([server.stop(), homeAssistant.stop()]);
 	database.close();
 	log.info("Okaeri stopped");
