@@ -60,6 +60,7 @@ function createLiveApp(overrides: Partial<LiveOptions> = {}) {
 			devices: null,
 			entities: null,
 		}),
+		commands: { home, send: async () => "accepted" },
 		live: { home, stopping: stopping.signal, ...overrides },
 		onError,
 	});

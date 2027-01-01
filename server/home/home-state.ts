@@ -1,7 +1,8 @@
 import type { Device, Room as DisplayedRoom } from "#shared/devices.ts";
 import type { HomeChange, HomeSnapshot } from "#shared/live-messages.ts";
-import type { DeviceDefinition, Find } from "./devices/define-device.ts";
+import type { DeviceDefinition } from "./devices/define-device.ts";
 import { devices as knownDevices } from "./devices/index.ts";
+import { findEntities } from "./find-entities.ts";
 
 /** Every id below is the one Home Assistant uses. */
 export type Room = {
@@ -60,9 +61,6 @@ export function isKeptEntity(
 
 const isInput = (entityId: string) => entityId.startsWith("input_");
 
-const isUnavailable = (value: string | null | undefined) =>
-	value === "unavailable" || value === "unknown";
-
 /** Good enough for what is displayed: plain data, always built the same way. */
 const isSame = (a: unknown, b: unknown) =>
 	JSON.stringify(a) === JSON.stringify(b);
@@ -103,26 +101,14 @@ export function createHomeState({
 		for (const listener of listeners) listener(change);
 	}
 
-	const findIn = (deviceId: string): Find => ({
-		byDomain: (domain) => {
-			const entity = entitiesByDevice
-				.get(deviceId)
-				?.find(({ id }) => id.startsWith(`${domain}.`));
-			if (!entity) return null;
-			const state = states.get(entity.id);
-			return {
-				entityId: entity.id,
-				value: isUnavailable(state?.value) ? null : (state?.value ?? null),
-				attributes: state?.attributes ?? {},
-			};
-		},
-	});
-
 	function project(deviceId: string): Device | null {
 		const device = devices?.get(deviceId);
 		if (!device) return null;
 		try {
-			const find = findIn(deviceId);
+			const find = findEntities(
+				entitiesByDevice.get(deviceId) ?? [],
+				(entityId) => states.get(entityId),
+			);
 			for (const definition of definitions) {
 				if (!definition.matches(device)) continue;
 				const projection = definition.project(device, find);

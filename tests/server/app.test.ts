@@ -29,6 +29,7 @@ function app(checkDatabase = () => {}, onError = vi.fn()) {
 		webRoot,
 		checkDatabase,
 		homeAssistantHealth: () => homeAssistant,
+		commands: { home: createHomeState(), send: async () => "accepted" },
 		live: { home: createHomeState(), stopping: new AbortController().signal },
 		onError,
 	});

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "shanty-ui/css/shanty-ui.css";
 
+@import "./fonts.css";
 @import "./themes/day.css";
 @import "./themes/night.css";
 
@@ -8,10 +9,9 @@
 @source "../../node_modules/shanty-ui/dist";
 
 @theme inline {
-	/* Inter, Manrope and JetBrains Mono are used where the device has them. */
-	--font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-	--font-heading: "Manrope", ui-sans-serif, system-ui, sans-serif;
-	--font-mono: "JetBrains Mono", ui-monospace, monospace;
+	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-heading: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
 	--color-lighting: var(--lighting);
 
@@ -20,7 +20,7 @@
 }
 
 @utility text-metric {
-	font-family: var(--font-mono);
+	@apply font-mono;
 	font-variant-numeric: tabular-nums;
 	letter-spacing: -0.03em;
 }
@@ -68,4 +68,63 @@ body {
 	@apply text-db;
 
 	@apply flex items-center gap-x-2;
+}
+
+[data-slot="card-title"] img {
+	@apply size-10 rounded-full border-3 border-primary object-cover;
+}
+
+[data-slot="switch"],
+[data-slot="switch-thumb"] {
+	@apply border-3 border-primary;
+}
+
+/* Small to look at, but large enough for a finger. */
+[data-slot="switch"] {
+	@apply relative focus-visible:outline-offset-2;
+	@apply after:absolute after:-inset-3;
+}
+
+/* At night, the primary color would hide a switch that is off. */
+[data-slot="switch"][data-unchecked] {
+	@apply border-foreground text-foreground;
+}
+
+[data-slot="switch"][data-checked] {
+	@apply bg-secondary;
+}
+
+[data-slot="switch"][data-disabled],
+[data-slot="button"][data-disabled] {
+	@apply cursor-default opacity-50;
+}
+
+[data-slot="button"] {
+	@apply gap-x-2;
+	@apply focus:outline-0 focus-visible:outline-3;
+}
+
+[data-slot="toast"] {
+	@apply border-3 border-primary;
+}
+
+/* The same hues as web/features/lighting/color.ts: red on the right. */
+@utility hue-wheel {
+	background: conic-gradient(
+		from 90deg,
+		hsl(0 100% 50%),
+		hsl(60 100% 50%),
+		hsl(120 100% 50%),
+		hsl(180 100% 50%),
+		hsl(240 100% 50%),
+		hsl(300 100% 50%),
+		hsl(360 100% 50%)
+	);
+	mask: radial-gradient(
+		closest-side,
+		transparent calc(74% - 1px),
+		black 74%,
+		black calc(100% - 1px),
+		transparent
+	);
 }

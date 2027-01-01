@@ -4,13 +4,17 @@ import {
 	type HomeAssistant,
 	startHomeAssistant,
 } from "../../../server/home-assistant/client.ts";
-import type { Timings } from "../../../server/home-assistant/timings.ts";
+import {
+	defaultTimings,
+	type Timings,
+} from "../../../server/home-assistant/timings.ts";
 import { FakeHomeAssistant, state, TOKEN } from "./fake-home-assistant.ts";
 
 const AREAS = "config/area_registry/list";
 const ENTITIES = "config/entity_registry/list";
 
 const timings: Timings = {
+	...defaultTimings,
 	connectTimeoutMs: 100,
 	answerTimeoutMs: 2_000,
 	retryMinMs: 5,
@@ -141,6 +145,7 @@ it("never shows the old state when a newer change came first", async () => {
 	const values: unknown[] = [];
 	home.subscribe((change) => {
 		if (change.type !== "device.updated") return;
+		if (change.device.type !== "light_bulb") return;
 		values.push(change.device.light.isOn);
 	});
 	fake.onCommand = (type, answer) => {

@@ -1,10 +1,17 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import type { Command } from "../home/commands.ts";
 import type { HomeState } from "../home/home-state.ts";
 import type { Log } from "../lib/log.ts";
+import {
+	type CommandSender,
+	createCommandSender,
+	type Outcome,
+} from "./commands.ts";
 import {
 	answerWithin,
 	type Connection,
 	type Credentials,
+	closeForGood,
 	openConnection,
 	RefusedTokenError,
 } from "./connection.ts";
@@ -18,6 +25,8 @@ export type HomeAssistantOptions = Credentials & {
 };
 
 export type HomeAssistant = {
+	/** Sends a command now, or not at all (F10). Never rejects. */
+	send: (command: Command) => Promise<Outcome>;
 	/** Closes the connection for good. */
 	stop: () => Promise<void>;
 };
@@ -30,8 +39,11 @@ export function startHomeAssistant(
 	options: HomeAssistantOptions,
 ): HomeAssistant {
 	const stopping = new AbortController();
-	const running = keepConnected(options, stopping.signal);
+	const { log, timings = defaultTimings } = options;
+	const sender = createCommandSender({ log, timings });
+	const running = keepConnected(options, sender, stopping.signal);
 	return {
+		send: sender.send,
 		stop: () => {
 			stopping.abort(new Error("Okaeri is stopping"));
 			return running;
@@ -41,6 +53,7 @@ export function startHomeAssistant(
 
 async function keepConnected(
 	options: HomeAssistantOptions,
+	sender: CommandSender,
 	stopping: AbortSignal,
 ): Promise<void> {
 	const { log, timings = defaultTimings } = options;
@@ -49,7 +62,7 @@ async function keepConnected(
 
 	while (!stopping.aborted) {
 		const startedAt = performance.now();
-		const failure = await connectOnce(options, timings, stopping);
+		const failure = await connectOnce(options, sender, timings, stopping);
 		if (stopping.aborted) return;
 
 		const wasStable = performance.now() - startedAt > timings.retryMaxMs;
@@ -75,6 +88,7 @@ async function keepConnected(
 /** Lives as long as one connection, and returns why it ended. */
 async function connectOnce(
 	options: HomeAssistantOptions,
+	sender: CommandSender,
 	timings: Timings,
 	stopping: AbortSignal,
 ): Promise<Error> {
@@ -88,6 +102,7 @@ async function connectOnce(
 			timings.connectTimeoutMs,
 			stopping,
 		);
+		const opened = connection;
 		connection.addEventListener("disconnected", (lost) => {
 			// Before the library schedules its own reconnection.
 			lost.close();
@@ -100,16 +115,23 @@ async function connectOnce(
 			timings,
 			signal,
 			// Not before: screens would take the previous state for the current one.
-			onLoaded: () => home.setConnected(true),
+			onLoaded: () => {
+				sender.open({
+					connection: opened,
+					signal,
+					giveUp: (reason) => ended.abort(reason),
+				});
+				home.setConnected(true);
+			},
 		});
 		return await pingUntilSilent(connection, timings, signal);
 	} catch (error) {
 		const reason = signal.aborted ? signal.reason : error;
 		return reason instanceof Error ? reason : new Error(String(reason));
 	} finally {
-		home.setConnected(false);
 		ended.abort();
-		connection?.close();
+		home.setConnected(false);
+		if (connection) closeForGood(connection);
 	}
 }
 

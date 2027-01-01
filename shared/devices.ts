@@ -26,9 +26,47 @@ export const lightBulb = z.object({
 	}),
 });
 
+/** As Home Assistant names them. Anything else is unknown, and never a guess. */
+export const lockStatus = z.enum([
+	"locked",
+	"locking",
+	"unlocked",
+	"unlocking",
+	"open",
+	"opening",
+	"jammed",
+	"unknown",
+]);
+
+/** A lock that Okaeri can lock, and only that (F9). */
+export const doorLock = z.object({
+	type: z.literal("door_lock"),
+	id,
+	name: z.string(),
+	roomId: id.nullable(),
+	lock: z.object({
+		entityId: id,
+		status: lockStatus,
+		changedBy: z.string().nullable(),
+	}),
+	/** False when the lock itself is set to ignore Home Assistant. */
+	isRemotelyControllable: z.boolean(),
+	/** From 0 to 100. */
+	battery: z.number().min(0).max(100).nullable(),
+});
+
+/** Statuses from which locking makes sense. */
+export const LOCKABLE_STATUSES: readonly LockStatus[] = [
+	"unlocked",
+	"open",
+	"jammed",
+];
+
 /** What a card can display. One more type of device is one more member. */
-export const device = z.discriminatedUnion("type", [lightBulb]);
+export const device = z.discriminatedUnion("type", [lightBulb, doorLock]);
 
 export type Room = z.infer<typeof room>;
 export type LightBulb = z.infer<typeof lightBulb>;
+export type LockStatus = z.infer<typeof lockStatus>;
+export type DoorLock = z.infer<typeof doorLock>;
 export type Device = z.infer<typeof device>;

@@ -6,6 +6,14 @@ import type { Duplex } from "node:stream";
 
 export const TOKEN = "a-long-lived-token";
 
+/** A service called by the client, as it was received. */
+export type ServiceCall = {
+	domain: string;
+	service: string;
+	service_data?: Record<string, unknown>;
+	target?: Record<string, unknown>;
+};
+
 type Message = { id: number; type: string; event_type?: string };
 type Client = {
 	socket: Duplex;
@@ -96,9 +104,19 @@ export class FakeHomeAssistant {
 	/** Called before each list is answered. Return false to answer yourself. */
 	onCommand: (type: string, answer: (result: unknown) => void) => boolean =
 		() => true;
+	/** Services called since the beginning, in order. */
+	serviceCalls: ServiceCall[] = [];
+	/** Called at each service call: accepts it, refuses it, or stays silent. */
+	onService: (
+		call: ServiceCall,
+		accept: () => void,
+		refuse: (code: string, message: string) => void,
+	) => void = (_, accept) => accept();
 	/** Every message received since the beginning. */
 	received: string[] = [];
 	connections = 0;
+	/** Connections that the client dropped, along with what was on its way. */
+	resets = 0;
 	port = 0;
 	#server: Server | null = null;
 	#clients = new Set<Client>();
@@ -158,6 +176,15 @@ export class FakeHomeAssistant {
 		this.emit(["state_changed", { entity_id: entityId, new_state: next }]);
 	}
 
+	/** Stops reading, without closing, as if the network were cut. */
+	freeze(): void {
+		for (const { socket } of this.#clients) socket.pause();
+	}
+
+	thaw(): void {
+		for (const { socket } of this.#clients) socket.resume();
+	}
+
 	sendRaw(text: string): void {
 		for (const { socket } of this.#clients) {
 			socket.write(encode(1, Buffer.from(text)));
@@ -181,7 +208,9 @@ export class FakeHomeAssistant {
 			},
 		};
 		this.#clients.add(client);
-		socket.on("error", () => {});
+		socket.on("error", (error: NodeJS.ErrnoException) => {
+			if (error.code === "ECONNRESET") this.resets += 1;
+		});
 		socket.on("close", () => this.#clients.delete(client));
 		let buffer: Buffer = Buffer.alloc(0);
 		socket.on("data", (chunk) => {
@@ -210,6 +239,24 @@ export class FakeHomeAssistant {
 		if (type === "subscribe_events") {
 			client.subscriptions.set(message.event_type ?? "", id);
 			answer(null);
+			return;
+		}
+		if (type === "call_service") {
+			const { domain, service, service_data, target } =
+				message as unknown as ServiceCall;
+			const call = { domain, service, service_data, target };
+			this.serviceCalls.push(JSON.parse(JSON.stringify(call)));
+			this.onService(
+				call,
+				() => answer({ context: { id: "01J" }, response: null }),
+				(code, text) =>
+					client.send({
+						id,
+						type: "result",
+						success: false,
+						error: { code, message: text },
+					}),
+			);
 			return;
 		}
 		const list = commands[type as keyof typeof commands];

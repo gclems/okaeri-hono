@@ -53,7 +53,7 @@ Seul `main.ts` relie les modules, par de simples paramètres de fonction. Pas de
 `defineDevice` réunit la reconnaissance, l'affichage et le journal (F5). L'exemple montre la forme :
 
 ```ts
-export const aqaraLock = defineDevice({
+export const aqaraDoorLock = defineDevice({
 	matches: (device) =>
 		device.manufacturer === "Aqara" && device.model === "Aqara Smart Lock U200",
 
@@ -68,11 +68,11 @@ export const aqaraLock = defineDevice({
 			roomId: device.areaId,
 			lock: {
 				entityId: lock.entityId,
-				status: toLockStatus(lock.state),
+				status: toLockStatus(lock.value),
 				changedBy: lock.attributes.changed_by ?? null,
 			},
 			isRemotelyControllable:
-				find.bySuffix("select", "mode_de_fonctionnement")?.state !==
+				find.bySuffix("select", "mode_de_fonctionnement")?.value !==
 				"no_remote_lock_unlock",
 			battery: find.battery(),
 		};
@@ -133,13 +133,13 @@ Chaque appel est décrit une fois dans `shared/api.ts` (T1) :
 export const api = {
 	setRoomLights: {
 		method: "POST",
-		path: "/api/rooms/:roomId/lights",
-		body: z.object({ state: z.enum(["on", "off"]) }),
+		path: "/api/rooms/:id/lights",
+		body: z.strictObject({ state: z.enum(["on", "off"]) }),
 	},
 } as const;
 ```
 
-La route valide la demande, `home` vérifie que l'appareil existe et accepte la commande, puis elle part sur la connexion ouverte. Home Assistant ne répond qu'une fois l'action terminée.
+Un écran ne nomme qu'une pièce ou un appareil, jamais une entité ni un service. La route valide la demande, `home` vérifie que l'appareil existe et accepte la commande, puis elle part sur la connexion ouverte. Home Assistant ne répond qu'une fois l'action terminée.
 
 | Réponse | Sens                                                                        |
 | ------- | --------------------------------------------------------------------------- |
@@ -149,7 +149,19 @@ La route valide la demande, `home` vérifie que l'appareil existe et accepte la 
 | `503`   | Home Assistant coupé : rien n'est envoyé (F10)                              |
 | `504`   | Aucune réponse en 10 secondes. Afficher « non confirmé », jamais « échoué » |
 
-Les scripts `synchronized_lights_toggle` passent par une file (C2). La protection CSRF couvre tout `/api` (C1). Aucune route ne déverrouille (F9).
+Le corps d'une erreur donne sa cause : `{ "error": "busy" }`.
+
+Les scripts `synchronized_lights_toggle` passent par une file (C2) :
+
+- Une demande qui attend plus de 10 secondes n'est pas envoyée : `504`, cause `busy`.
+- Une demande remplacée par une plus récente pour la même pièce reçoit la réponse de celle-ci.
+- Après un `504`, la file attend la fin réelle du script, au plus une minute : Home Assistant ignorerait le suivant.
+
+« Tout éteindre » envoie une demande par pièce, les pièces allumées d'abord. Si les réponses diffèrent, le code est `504` et le corps liste les pièces en cause.
+
+Si Home Assistant ne répond plus du tout, la connexion est coupée avec ce qui n'est pas encore parti (F10). Une connexion `wss` est seulement fermée : Node ne permet pas plus.
+
+La protection CSRF couvre tout `/api` (C1). Chaque commande exige en plus du JSON, même vide : un autre site ne peut pas en envoyer sans autorisation. Aucune route ne déverrouille (F9).
 
 ## Données
 
