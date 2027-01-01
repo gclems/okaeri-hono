@@ -85,6 +85,15 @@ it("leaves malformed forecasts out, and keeps the others", async () => {
 	);
 });
 
+it("fails when every forecast is malformed", async () => {
+	fake.forecasts.hourly = [null, { ...hour, datetime: "tomorrow" }];
+	await expect(client.readForecasts(ENTITY, "hourly")).rejects.toThrow(
+		"Every forecast is malformed",
+	);
+	fake.forecasts.hourly = [];
+	expect(await client.readForecasts(ENTITY, "hourly")).toEqual([]);
+});
+
 it("fails when Home Assistant has nothing to tell, or never answers", async () => {
 	fake.forecasts.hourly = null;
 	const read = () => client.readForecasts(ENTITY, "hourly");

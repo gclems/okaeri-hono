@@ -1,5 +1,5 @@
 import type { AlertLevel, Weather } from "#shared/devices.ts";
-import { weatherCondition } from "#shared/devices.ts";
+import { alertLevel, weatherCondition } from "#shared/devices.ts";
 import { defineDevice, type FoundEntity } from "./define-device.ts";
 import {
 	anyPrefix,
@@ -63,6 +63,8 @@ function toAlert(entity: FoundEntity | null): Weather["alert"] {
 		const level = LEVELS.get(value);
 		return level ? [{ name, level }] : [];
 	});
-	const level = LEVELS.get(entity.value) ?? null;
+	// In English since recent versions of Home Assistant, unlike the risks.
+	const level =
+		LEVELS.get(entity.value) ?? alertLevel.safeParse(entity.value).data ?? null;
 	return level || risks.length > 0 ? { level, risks } : null;
 }

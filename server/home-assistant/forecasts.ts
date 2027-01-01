@@ -83,6 +83,10 @@ export function createForecastReader({
 				forecast,
 				answer.safeParse(result).data?.response[entityId]?.forecast,
 			);
+			if (rejected.length > 0 && items.length === 0) {
+				// Asked again soon, while the previous forecasts remain.
+				throw new Error(`Every forecast is malformed: ${rejected[0]}`);
+			}
 			if (rejected.length > 0) {
 				log.error("Malformed forecasts ignored", rejected[0], {
 					kind,

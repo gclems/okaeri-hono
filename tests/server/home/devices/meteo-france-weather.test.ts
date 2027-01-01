@@ -143,9 +143,16 @@ it("is not misled by an entity with a longer name", () => {
 
 it.each([
 	// A level that is not known does not hide the risks.
-	["green", { Orages: "Rouge" }, null, [{ name: "Orages", level: "red" }]],
+	["?", { Orages: "Rouge" }, null, [{ name: "Orages", level: "red" }]],
 	["Jaune", { Orages: "rouge", Canicule: 3 }, "yellow", []],
 	["Vert", {}, "green", []],
+	["Orange", {}, "orange", []],
+	["Rouge", {}, "red", []],
+	// As recent versions of Home Assistant write it.
+	["green", {}, "green", []],
+	["yellow", {}, "yellow", []],
+	["orange", {}, "orange", []],
+	["red", { Orages: "Rouge" }, "red", [{ name: "Orages", level: "red" }]],
 ])("reads the alert %s %j", (value, attributes, level, risks) => {
 	expect(
 		projectSample("weather", {

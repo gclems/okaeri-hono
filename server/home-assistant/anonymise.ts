@@ -159,7 +159,7 @@ const suffixes: Record<string, Record<string, Check>> = {
 		rain_chance: percentage,
 		snow_chance: percentage,
 		uv: numericText(0, 20),
-		weather_alert: oneOf(...alertLevels),
+		weather_alert: oneOf(...alertLevels, "green", "yellow", "orange", "red"),
 		wind_gust: wind,
 		wind_speed: wind,
 	},

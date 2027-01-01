@@ -269,6 +269,24 @@ it("asks again after a while, more and more slowly on failure", async () => {
 	expect(readForecasts).toHaveBeenCalledTimes(calls);
 });
 
+it("keeps the previous forecasts when a later reading fails", async () => {
+	vi.setSystemTime("2027-01-15T12:30:00Z");
+	const { home, readForecasts, weather, loaded } = start({
+		hourly: hours("2027-01-15T13:00Z", 2),
+		daily: [forecast("2027-01-15T00:00Z", 12, 4)],
+	});
+	home.setConnected(true);
+	await loaded();
+	await settle();
+	const before = weather();
+	readForecasts.mockRejectedValue(new Error("Every forecast is malformed"));
+	home.setConnected(false);
+	home.setConnected(true);
+	await settle();
+	expect(log.error).toHaveBeenCalledTimes(2);
+	expect(weather()).toEqual(before);
+});
+
 it("asks at each connection, at a regular pace, and never in between", async () => {
 	const { home, readForecasts } = start(
 		{},
