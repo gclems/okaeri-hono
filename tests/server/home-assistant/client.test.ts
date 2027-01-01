@@ -217,6 +217,27 @@ it("waits for a Home Assistant that is down at startup", async () => {
 	await loaded();
 });
 
+it.each([
+	["ws", "ECONNREFUSED"],
+	// A certificate problem is told the same way, with its own code.
+	["wss", "ERR_SSL_|EPROTO"],
+])("says why a %s connection fails", async (scheme, code) => {
+	if (scheme === "ws") await fake.stop();
+	const error = vi.fn();
+	running.push(
+		startHomeAssistant({
+			url: fake.url.replace("ws:", `${scheme}:`),
+			token: TOKEN,
+			home: createHomeState(),
+			log: { info: vi.fn(), error },
+			timings,
+		}),
+	);
+	await vi.waitFor(() => expect(error).toHaveBeenCalled());
+	expect(error.mock.calls[0]?.[1]).toMatch(new RegExp(code));
+	expect(error.mock.calls[0]?.[1]).not.toContain(fake.address);
+});
+
 it("insists when the token is refused for a while", async () => {
 	const { home, loaded, log } = connect();
 	await loaded();

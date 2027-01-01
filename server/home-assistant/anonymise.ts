@@ -366,9 +366,9 @@ function commonParts(localIds: string[]): { prefix: string; ending: string } {
 type Pseudonym = { entityId: string; name: string; checkState: Check };
 
 /**
- * Makes a home publishable: what is not proven safe is replaced or left out.
+ * Hides who lives in a home: what is not proven safe is replaced or left out.
  * Only devices Okaeri recognizes and `input_*` helpers are described, the rest
- * is counted.
+ * is counted. Presence and measurements remain: the result must stay private.
  */
 export function anonymise(home: RawHome): Capture {
 	const kept = home.entities.filter(isKeptEntity);
@@ -471,8 +471,8 @@ function renameEntity(
 	const localId = localIdOf(entityId);
 	const body = localId.slice(0, localId.length - ending.length);
 	const known = suffixes[domain] ?? {};
-	// Home Assistant numbers duplicates from 2. A longer number is not one.
-	const safeEnding = ending && (ending.length <= 3 ? ending : "_2");
+	// The real number could be one of a street, or a year.
+	const safeEnding = ending && "_2";
 	const rename = (name: string, checkState: Check | undefined) => ({
 		entityId: `${domain}.${name}${safeEnding}`,
 		checkState: domainStates[domain] ?? checkState ?? (() => undefined),

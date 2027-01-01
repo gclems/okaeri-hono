@@ -1,6 +1,6 @@
 /**
- * Writes an anonymised description of the home to the standard output, to be
- * used as test data. Reads only, and logs to the error output.
+ * Writes an anonymised description of the home to the standard output, to help
+ * write tests. It must stay private, and out of the repository. Reads only, and logs to the error output.
  */
 import { readConfig } from "../config.ts";
 import { log } from "../lib/log.ts";

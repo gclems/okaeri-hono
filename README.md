@@ -51,4 +51,6 @@ Cette commande lit Home Assistant, sans rien modifier, et écrit un fichier anon
 docker exec okaeri-hono node server/home-assistant/capture.ts > capture.json
 ```
 
-Le fichier décrit les appareils qu'Okaeri reconnaît et les aides `input_*`. Les noms, identifiants, positions et textes libres sont remplacés. Les mesures restent réelles, comme le kilométrage ou les index du compteur. **Relire le fichier avant de le partager.**
+Le fichier décrit les appareils qu'Okaeri reconnaît et les aides `input_*`. Les noms, identifiants, positions et textes libres sont remplacés.
+
+**Ce fichier reste privé.** Il contient encore l'état de la serrure, la présence de la voiture à la maison, les aides activées ou non et les vraies mesures, comme le kilométrage ou les index du compteur. Or ce dépôt est public : le relire, l'envoyer seulement en privé et ne jamais le committer. Git ignore les fichiers `capture*.json`.

@@ -1,3 +1,4 @@
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import {
 	type Connection,
 	createConnection,
@@ -39,6 +40,7 @@ function openSocket(
 	const socket = new WebSocket(url);
 	const listeners = new AbortController();
 	const options = { signal: listeners.signal };
+	const failureCode = watchFailureCode(url, listeners.signal);
 
 	return new Promise<HaWebSocket>((resolve, reject) => {
 		const fail = (error: unknown) => {
@@ -52,7 +54,11 @@ function openSocket(
 		listeners.signal.addEventListener("abort", () => clearTimeout(timer));
 		signal.addEventListener("abort", () => fail(signal.reason), options);
 		const unreachable = () =>
-			fail(new Error("Home Assistant is unreachable or closed the connection"));
+			fail(
+				new Error(
+					`Home Assistant is unreachable or closed the connection${failureCode()}`,
+				),
+			);
 		socket.addEventListener("error", unreachable, options);
 		socket.addEventListener("close", unreachable, options);
 		socket.addEventListener(
@@ -76,6 +82,32 @@ function openSocket(
 			options,
 		);
 	}).finally(() => listeners.abort());
+}
+
+const connectFailure = z.object({
+	connectParams: z.object({ hostname: z.string(), port: z.string() }),
+	error: z.object({ code: z.string() }),
+});
+
+/**
+ * A WebSocket hides why it failed, and a bad certificate would look like an
+ * absent server. Node tells on this channel, for every connection it opens.
+ */
+function watchFailureCode(url: string, signal: AbortSignal): () => string {
+	const channel = "undici:client:connectError";
+	const { hostname, port } = new URL(url);
+	let code = "";
+	const onFailure = (message: unknown) => {
+		const failure = connectFailure.safeParse(message);
+		if (!failure.success) return;
+		const { connectParams, error } = failure.data;
+		if (connectParams.hostname === hostname && connectParams.port === port) {
+			code = ` (${error.code})`;
+		}
+	};
+	subscribe(channel, onFailure);
+	signal.addEventListener("abort", () => unsubscribe(channel, onFailure));
+	return () => code;
 }
 
 function readHandshake(data: unknown): z.infer<typeof handshake> | null {

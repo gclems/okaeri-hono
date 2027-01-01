@@ -308,6 +308,28 @@ describe("personal data", () => {
 		expect(capture.states.length).toBeGreaterThan(0);
 	});
 
+	it("never keeps the number at the end of an id", () => {
+		const capture = anonymise({
+			...empty,
+			devices: [
+				device("a", "Signify Netherlands B.V.", "Room"),
+				device("b", "LUMI", "lumi.sensor_ht.agl02"),
+			],
+			entities: [
+				entity("light.rue_du_bac_12", "a"),
+				entity("sensor.bac_7_temperature_7", "b"),
+				entity("sensor.bac_7_batterie_7", "b"),
+			],
+			states: [state("light.rue_du_bac_12", "on")],
+		});
+		expect(JSON.stringify(capture)).not.toMatch(/bac|12|7_|_7/);
+		expect(capture.entities).toMatchObject([
+			{ entity_id: "light.extra1_2" },
+			{ entity_id: "sensor.device_2_temperature_2" },
+			{ entity_id: "sensor.device_2_batterie_2" },
+		]);
+	});
+
 	it("leaves nothing of a home without known devices but counts", () => {
 		const capture = anonymise({
 			...empty,
