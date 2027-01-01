@@ -48,8 +48,9 @@ function Forecasts({ weather }: { weather: Weather }) {
 	);
 	return (
 		<div className="max-h-[calc(var(--available-height)-2.5rem)] w-[min(22rem,calc(100vw-5rem))] space-y-4 overflow-y-auto">
-			<div className="flex items-center gap-x-4">
-				<Meteocon src={icon} className="size-10" />
+			<div className="flex items-center">
+				{/* Margins, because the drawing is a little larger than its box. */}
+				<Meteocon src={icon} className="m-4 size-8 shrink-0" />
 				<div>
 					<BasePopover.Title className="text-xl font-semibold">
 						{label}

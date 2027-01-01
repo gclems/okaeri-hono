@@ -49,7 +49,8 @@ export function WeatherCard({ className }: { className?: string }) {
 								/>
 							)}
 						</div>
-						<ul className="order-3 mb-4 flex justify-center gap-6 @md:order-2 @md:mb-0 @md:flex-col">
+						{/* On a phone, the space below is for the dinosaur. */}
+						<ul className="order-3 mb-13 flex justify-center gap-4 @md:order-2 @md:mb-0 @md:flex-col @md:gap-6">
 							<Detail
 								icon={rain}
 								label="Risque de pluie"
@@ -141,7 +142,7 @@ function Risks({ alert }: Pick<Weather, "alert">) {
 	return (
 		// Leaves room for the dinosaur on the left.
 		<ul
-			className="mt-4 flex flex-wrap justify-end gap-1 pl-14"
+			className="-mt-6 flex flex-wrap justify-end gap-1 pl-14 @md:mt-4"
 			aria-label="Vigilance météo"
 		>
 			{risks.map(({ name, level }) => (
@@ -158,9 +159,18 @@ function Risks({ alert }: Pick<Weather, "alert">) {
 }
 
 const dinosaurs: Record<Dinosaur, { image: string; className: string }> = {
-	sleeping: { image: sleeping, className: "-bottom-2.5 -left-1.5 w-20" },
-	cosy: { image: cosy, className: "-bottom-2 -left-4 w-18" },
-	cold: { image: cold, className: "-bottom-2 -left-4 w-18" },
+	sleeping: {
+		image: sleeping,
+		className: "-bottom-2.5 -left-1.5 w-14 @md:w-20",
+	},
+	cosy: {
+		image: cosy,
+		className: "-bottom-2 -left-2 w-14 @md:-left-4 @md:w-18",
+	},
+	cold: {
+		image: cold,
+		className: "-bottom-2 -left-2 w-14 @md:-left-4 @md:w-18",
+	},
 };
 
 function DinosaurPicture({ dinosaur }: { dinosaur: Dinosaur | null }) {
