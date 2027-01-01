@@ -46,13 +46,13 @@ La colonne « Actif » dit quand le garde-fou existe réellement. Les étapes so
 
 ## Données
 
-| N°  | Décision                                                                                                              | Raison                                                        | Garde-fou                     | Actif   |
-| --- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------- | ------- |
-| F11 | Trois tables : `journal_events`, `hourly_forecasts`, `sun_phases`. `better-sqlite3`, Drizzle, migrations au démarrage | Le reste est redonné par Home Assistant                       | Test sur la liste des tables  | Oui     |
-| C4  | Le journal suit les mêmes entités que Laravel pour chaque appareil reconnu, niveau de batterie compris                | Parité                                                        | Cas Pest repris               | Étape 7 |
-| C7  | Les écrans d'abord, le journal ensuite. Une erreur d'écriture n'arrête pas le direct                                  | Un disque plein ne doit pas figer l'affichage                 | Test avec une base en erreur  | Étape 7 |
-| T2  | Le journal ne suit que les appareils reconnus                                                                         | Rien n'y entre par hasard                                     | Test avec un appareil inconnu | Étape 7 |
-| A2  | Les affectations d'entités de Laravel ne sont pas reprises                                                            | Leur formulaire ne fonctionne plus et aucune carte ne les lit | Relecture                     | Oui     |
+| N°  | Décision                                                                                                              | Raison                                                        | Garde-fou                     | Actif |
+| --- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------- | ----- |
+| F11 | Trois tables : `journal_events`, `hourly_forecasts`, `sun_phases`. `better-sqlite3`, Drizzle, migrations au démarrage | Le reste est redonné par Home Assistant                       | Test sur la liste des tables  | Oui   |
+| C4  | Le journal suit les mêmes entités que Laravel pour chaque appareil reconnu, niveau de batterie compris                | Parité                                                        | Cas Pest repris               | Oui   |
+| C7  | Les écrans d'abord, le journal ensuite. Une erreur d'écriture n'arrête pas le direct                                  | Un disque plein ne doit pas figer l'affichage                 | Test avec une base en erreur  | Oui   |
+| T2  | Le journal ne suit que les appareils reconnus                                                                         | Rien n'y entre par hasard                                     | Test avec un appareil inconnu | Oui   |
+| A2  | Les affectations d'entités de Laravel ne sont pas reprises                                                            | Leur formulaire ne fonctionne plus et aucune carte ne les lit | Relecture                     | Oui   |
 
 ## Non figé
 

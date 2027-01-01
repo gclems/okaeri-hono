@@ -1,15 +1,24 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Sqlite from "better-sqlite3";
 import { getTableColumns } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { openDatabase } from "../../../server/db/database.ts";
 import * as schema from "../../../server/db/schema.ts";
 
 /** The three tables of F11, and the one where Drizzle notes what it has done. */
-const ALLOWED = [
+const TABLES = [
 	"journal_events",
 	"hourly_forecasts",
 	"sun_phases",
@@ -50,10 +59,7 @@ function readTables(file: string): Record<string, string[]> {
 
 it("F11: holds the tables of the register, and no other", () => {
 	openDatabase(path).close();
-	const tables = Object.keys(readTables(path));
-	expect(tables).toContain("hourly_forecasts");
-	expect(tables).toContain("sun_phases");
-	expect(tables.filter((name) => !ALLOWED.includes(name))).toEqual([]);
+	expect(Object.keys(readTables(path)).toSorted()).toEqual(TABLES.toSorted());
 });
 
 it("F11: migrations match the schema", () => {
@@ -97,6 +103,43 @@ it("migrates a file that exists without any table, then leaves it as it is", () 
 	]);
 	second.close();
 	expect(readTables(path)).toEqual(tables);
+});
+
+it("adds the journal to the version already deployed, and keeps its data", () => {
+	const migrations = join(import.meta.dirname, "../../../server/db/migrations");
+	const deployed = join(folder, "migrations");
+	mkdirSync(join(deployed, "meta"), { recursive: true });
+	cpSync(
+		join(migrations, "0000_weather_and_sun.sql"),
+		join(deployed, "0000_weather_and_sun.sql"),
+	);
+	const notes = JSON.parse(
+		readFileSync(join(migrations, "meta/_journal.json"), "utf8"),
+	);
+	writeFileSync(
+		join(deployed, "meta/_journal.json"),
+		JSON.stringify({ ...notes, entries: notes.entries.slice(0, 1) }),
+	);
+	path = join(folder, "okaeri.sqlite");
+	const old = new Sqlite(path);
+	migrate(drizzle({ client: old }), { migrationsFolder: deployed });
+	old.exec(
+		"insert into hourly_forecasts (device_id, at) values ('d', '2027-01-15T13:00:00.000Z');" +
+			"insert into sun_phases (date, latitude, longitude) values ('2027-01-15', 45, 3)",
+	);
+	old.close();
+	expect(Object.keys(readTables(path))).not.toContain("journal_events");
+
+	const database = openDatabase(path);
+	const { hourlyForecasts, sunPhases, journalEvents } = schema;
+	expect(database.queries.select().from(hourlyForecasts).all()).toMatchObject([
+		{ deviceId: "d", at: "2027-01-15T13:00:00.000Z" },
+	]);
+	expect(database.queries.select().from(sunPhases).all()).toMatchObject([
+		{ date: "2027-01-15", latitude: 45, longitude: 3 },
+	]);
+	expect(database.queries.select().from(journalEvents).all()).toEqual([]);
+	database.close();
 });
 
 it("refuses to start with a database it cannot migrate", () => {

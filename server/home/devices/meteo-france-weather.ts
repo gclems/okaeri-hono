@@ -7,6 +7,7 @@ import {
 	byDomainAndSuffix,
 	percentage,
 	sensor,
+	stateOnly,
 } from "./readers.ts";
 
 const LEVELS = new Map<unknown, AlertLevel>([
@@ -19,6 +20,12 @@ const LEVELS = new Map<unknown, AlertLevel>([
 // The alert is named after the department, and the others after the town.
 const measure = (suffix: string) => anyPrefix(sensor(suffix));
 const chance = (suffix: string) => anyPrefix(percentage("sensor", suffix));
+
+/** Each risk is an attribute, among others that are not levels. */
+const onlyRisks = (attributes: Record<string, unknown>) =>
+	Object.fromEntries(
+		Object.entries(attributes).filter(([, value]) => LEVELS.has(value)),
+	);
 
 export const meteoFranceWeather = defineDevice({
 	matches: ({ manufacturer, model }) =>
@@ -36,8 +43,8 @@ export const meteoFranceWeather = defineDevice({
 		freezeChance: chance("freeze_chance"),
 		rainChance: chance("rain_chance"),
 		snowChance: chance("snow_chance"),
-		uv: measure("uv"),
-		alert: anyPrefix(byDomainAndSuffix("sensor", "weather_alert")),
+		uv: stateOnly(measure("uv")),
+		alert: anyPrefix(byDomainAndSuffix("sensor", "weather_alert", onlyRisks)),
 	},
 
 	project: (device, { condition, uv, alert, ...values }, forecasts) => ({
@@ -54,15 +61,32 @@ export const meteoFranceWeather = defineDevice({
 		hourlyForecasts: forecasts?.hourlyForecasts ?? [],
 		dailyForecasts: forecasts?.dailyForecasts ?? [],
 	}),
+
+	journal: [
+		"condition",
+		"temperature",
+		"humidity",
+		"pressure",
+		"windSpeed",
+		"windGust",
+		"precipitation",
+		"cloudCover",
+		"freezeChance",
+		"rainChance",
+		"snowChance",
+		"uv",
+		"alert",
+	],
 });
 
-/** Each risk is an attribute, among others that are not levels. */
 function toAlert(entity: FoundEntity | null): Weather["alert"] {
 	if (!entity) return null;
-	const risks = Object.entries(entity.attributes).flatMap(([name, value]) => {
-		const level = LEVELS.get(value);
-		return level ? [{ name, level }] : [];
-	});
+	const risks = Object.entries(onlyRisks(entity.attributes)).flatMap(
+		([name, value]) => {
+			const level = LEVELS.get(value);
+			return level ? [{ name, level }] : [];
+		},
+	);
 	// In English since recent versions of Home Assistant, unlike the risks.
 	const level =
 		LEVELS.get(entity.value) ?? alertLevel.safeParse(entity.value).data ?? null;

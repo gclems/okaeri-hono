@@ -42,6 +42,7 @@ it("F4: a snapshot replaces everything", () => {
 		rooms: [],
 		devices: new Map([["c", bulb("c")]]),
 		sunPhases: [],
+		journalRevision: 2,
 	});
 });
 
@@ -93,5 +94,11 @@ it("keeps the sun, and nothing else changes with it", () => {
 	];
 	expect(applyMessage(initial, { type: "sun.updated", phases })).toEqual({
 		sunPhases: phases,
+	});
+});
+
+it("tells that the journal may have changed, without touching the home", () => {
+	expect(applyMessage(initial, { type: "journal.updated" })).toEqual({
+		journalRevision: initial.journalRevision + 1,
 	});
 });

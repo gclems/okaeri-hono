@@ -1,15 +1,18 @@
 import { lockStatus } from "#shared/devices.ts";
 import { defineDevice } from "./define-device.ts";
-import { battery, byDomain, select } from "./readers.ts";
+import { battery, binarySensor, byDomain, only, select } from "./readers.ts";
 
 export const aqaraDoorLock = defineDevice({
 	matches: ({ manufacturer, model }) =>
 		manufacturer === "Aqara" && model === "Aqara Smart Lock U200",
 
 	entities: {
-		lock: byDomain("lock"),
+		lock: byDomain("lock", only("changed_by")),
 		mode: select("mode_de_fonctionnement"),
 		battery: battery(),
+		// Only for the journal.
+		actuator: binarySensor("actionneur"),
+		lowBattery: binarySensor("batterie"),
 	},
 
 	project: (device, { lock, mode, battery }) => {
@@ -30,4 +33,6 @@ export const aqaraDoorLock = defineDevice({
 			battery,
 		};
 	},
+
+	journal: ["lock", "mode", "battery", "actuator", "lowBattery"],
 });

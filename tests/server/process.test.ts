@@ -10,8 +10,9 @@ import {
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Health } from "#shared/api.ts";
+import { type Health, type JournalEvent, journalPage } from "#shared/api.ts";
 import { parisDate } from "#shared/paris-date.ts";
 import { startOfParisDay } from "../../server/lib/paris-clock.ts";
 import {
@@ -62,6 +63,11 @@ function start(environment: Record<string, string>, script = "server/main.ts") {
 		output.text += chunk;
 	});
 	return { child, output, exit: once(child, "exit") };
+}
+
+async function readJournal(port: number): Promise<JournalEvent[]> {
+	const response = await fetch(`http://localhost:${port}/api/journal`);
+	return journalPage.parse(await response.json()).events;
 }
 
 async function readHealth(port: number): Promise<Health> {
@@ -228,6 +234,86 @@ describe("with Home Assistant", () => {
 		expect(await readHours()).toEqual(both);
 		fake.forecasts.hourly = [last];
 		expect(await readHours()).toEqual(both);
+	}, 20_000);
+
+	it("keeps the journal through a restart, down to the last change", async () => {
+		const lamp = "light.entree";
+		const door = "lock.porte";
+		fake.home.devices.push(
+			{ id: "lamp", name: "Entrée", manufacturer: "Philips", area_id: "salon" },
+			{ id: "door", manufacturer: "Aqara", model: "Aqara Smart Lock U200" },
+		);
+		fake.home.entities.push(
+			{ entity_id: lamp, device_id: "lamp", name: "Lumière" },
+			{ entity_id: door, device_id: "door" },
+		);
+		fake.home.states.push(
+			state(lamp, "off"),
+			state(door, "locked", { changed_by: "Somebody" }),
+		);
+
+		/** Runs for a while, and returns the journal and what was logged. */
+		async function runWith(action: (port: number) => Promise<void>) {
+			const port = await freePort();
+			const { child, output, exit } = start({
+				PORT: String(port),
+				HOME_ASSISTANT_URL: fake.address,
+			});
+			try {
+				await expect
+					.poll(() => output.text, { timeout: 5_000 })
+					.toContain("Home Assistant loaded");
+				await expect.poll(() => readJournal(port)).not.toEqual([]);
+				await action(port);
+				return { events: await readJournal(port), output };
+			} finally {
+				child.kill("SIGTERM");
+				await exit;
+				expect(output.text).toContain("Okaeri stopped");
+				expect(output.text).not.toMatch(/Somebody|Journal not saved/);
+			}
+		}
+
+		const first = await runWith(async (port) => {
+			const screen = await LiveReader.open(`http://localhost:${port}/api/live`);
+			// Beyond the time during which changes are merged.
+			await sleep(2_100);
+			fake.change(lamp, "on", { brightness: 255 });
+			// Not written yet when the process is told to stop.
+			await expect
+				.poll(() =>
+					screen.messages.some(({ type }) => type === "device.updated"),
+				)
+				.toBe(true);
+			screen.close();
+		});
+		expect(first.events.map(({ value }) => value).toSorted()).toEqual(
+			expect.arrayContaining(["locked", "off"]),
+		);
+
+		fake.change(door, "unlocked", { changed_by: "Somebody" });
+		const second = await runWith(async (port) => {
+			const count = async () => (await readJournal(port)).length;
+			await expect.poll(() => count()).toBe(4);
+		});
+		expect(
+			second.events.map(({ entityId, value, changes }) => [
+				entityId,
+				value,
+				changes,
+			]),
+		).toEqual([
+			[door, "unlocked", ["value"]],
+			[lamp, "on", ["value", "brightness"]],
+			...first.events
+				.filter(({ value }) => value !== "on")
+				.map(({ entityId, value, changes }) => [entityId, value, changes]),
+		]);
+		expect(second.events[1]).toMatchObject({
+			entityName: "Lumière",
+			device: { id: "lamp", name: "Entrée" },
+			room: { id: "salon", name: "Salon" },
+		});
 	}, 20_000);
 
 	it("captures the home on the standard output alone", async () => {

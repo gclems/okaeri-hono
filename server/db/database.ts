@@ -27,6 +27,9 @@ export function openDatabase(path: string): Database {
 		sqlite.pragma("journal_mode = WAL");
 		// All of them or none: they run in one transaction.
 		migrate(queries, { migrationsFolder });
+		// Every write waits in the only process, and so do screens and commands (C7).
+		// When another program blocks one, the journal tries again later.
+		sqlite.pragma("busy_timeout = 200");
 	} catch (error) {
 		sqlite.close();
 		throw new Error("The database could not be migrated", { cause: error });

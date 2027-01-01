@@ -19,4 +19,6 @@ export const aqaraClimateSensor = defineDevice({
 		roomId: device.areaId,
 		...values,
 	}),
+
+	journal: ["temperature", "humidity", "pressure", "battery"],
 });

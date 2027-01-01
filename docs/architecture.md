@@ -61,9 +61,12 @@ export const aqaraDoorLock = defineDevice({
 
 	// What is read: each name stands for one entity
 	entities: {
-		lock: byDomain("lock"),
+		lock: byDomain("lock", only("changed_by")),
 		mode: select("mode_de_fonctionnement"),
 		battery: battery(),
+		// Only for the journal
+		actuator: binarySensor("actionneur"),
+		lowBattery: binarySensor("batterie"),
 	},
 
 	// What the screens see
@@ -84,13 +87,13 @@ export const aqaraDoorLock = defineDevice({
 		};
 	},
 
-	// What the journal keeps (step 7)
-	journal: ["lock", "mode", "battery"],
+	// What the journal keeps, among the names above
+	journal: ["lock", "mode", "battery", "actuator", "lowBattery"],
 });
 ```
 
 - Les lecteurs partagés (`byDomain`, `select`, `battery`…) sont dans `devices/readers.ts`. Chacun trouve une entité et dit quoi en garder.
-- Un nom désigne une seule entité : le journal s'en sert pour dire ce qu'il garde. À l'étape 7, celui de la serrure gardera aussi `changed_by`, `binary_sensor…actionneur` et `binary_sensor…batterie`, comme Laravel (C4).
+- Un nom désigne une seule entité : `journal` liste ceux que le journal suit (C4). La valeur est toujours gardée. Les attributs gardés sont choisis par le lecteur de l'entité, avec `only` : l'unité d'une mesure, `changed_by` pour la serrure. Sans lui, aucun ne l'est.
 - La recherche par suffixe gère le cas où Home Assistant ajoute `_2` à toutes les entités d'un appareil.
 - Une valeur `unavailable` ou `unknown` devient `null` (C8).
 - Une erreur dans la lecture ou dans `project` est signalée dans les logs et l'appareil est omis (C6).
@@ -104,7 +107,19 @@ export const aqaraDoorLock = defineDevice({
 3. Si l'affichage change, le serveur pousse l'appareil à tous les écrans.
 4. Le journal enregistre ensuite le changement si l'appareil le demande (C7), en fusionnant ceux de moins de 2 secondes.
 
-Au redémarrage, le journal compare l'état reçu au dernier événement connu. Un changement survenu pendant l'arrêt est enregistré à l'heure du redémarrage.
+## Le journal
+
+`home` donne au journal l'état des entités suivies, après les écrans, et seulement quand toute la maison est chargée : une coupure n'est pas un événement. Le journal note l'état en mémoire, puis écrit tout ce qui attend dans une seule transaction, au plus 250 ms plus tard.
+
+- Un événement n'est créé que si la valeur ou un attribut gardé change. `changes` liste ce qui diffère de l'événement précédent : `value`, puis les noms d'attributs.
+- Un changement à moins de 2 secondes du dernier événement de la même entité le remplace. Si l'entité revient à son état d'avant, l'événement disparaît. Ce délai ne dépend pas de l'heure du Raspberry Pi.
+- Au redémarrage ou à la reconnexion, l'état reçu est comparé au dernier événement connu. Un changement survenu entre-temps est enregistré à l'heure où il est constaté.
+- Si l'écriture échoue, l'erreur est dite une fois dans les logs, sans les valeurs, et les changements attendent en mémoire. Les essais s'espacent jusqu'à une minute. Au-delà de 2 000 changements en attente, seul le dernier état de chaque entité est gardé.
+- À l'arrêt, ce qui attend est écrit avant de fermer la base.
+
+Les événements de plus de 7 jours sont effacés au démarrage et chaque jour à 3 h, à Paris. Une heure fausse ne doit rien effacer : la purge suit l'ordre d'enregistrement, s'abstient si aucun événement n'est récent, et attend le lendemain si l'horloge vient d'être changée.
+
+`GET /api/journal` donne les événements du plus récent au plus ancien, avec les noms actuels de l'entité, de l'appareil et de la pièce. `limit` va de 1 à 100 (10 par défaut), et `before` reprend le `next` de la page précédente. Une demande invalide reçoit `422`. Après chaque écriture, les écrans reçoivent `journal.updated`, sans contenu. La carte « Historique » est prête mais masquée, comme dans Laravel : aucun écran ne lit donc le journal.
 
 ## Les prévisions et le soleil
 
@@ -186,7 +201,7 @@ Cette protection compare la page et l'API, qui ont la même adresse. Elle ne suf
 
 Les migrations s'appliquent au démarrage, avant d'accepter des connexions. Si l'une échoue, rien n'est modifié et le serveur ne démarre pas. Après un changement de `server/db/schema.ts`, `npm run db:generate` écrit la migration, à committer avec lui.
 
-Les instants sont enregistrés en UTC, au format ISO, et les jours sous la forme `AAAA-MM-JJ`, à Paris. Le journal se lit par pages, et seulement quand sa carte est affichée.
+Les instants sont enregistrés en UTC, au format ISO, et les jours sous la forme `AAAA-MM-JJ`, à Paris. Le journal se lit par pages, et seulement quand sa carte est affichée. Il contient la position de la voiture et qui a ouvert la porte : ces valeurs ne sont jamais écrites dans les logs.
 
 ## Pannes
 
@@ -194,7 +209,7 @@ Les instants sont enregistrés en UTC, au format ISO, et les jours sous la forme
 | ----------------------------- | ------------------------------------------------------------------------------------ |
 | Home Assistant coupé          | Reconnexion automatique ; les écrans gardent le dernier état et affichent la coupure |
 | UniFi ou MET Norway en erreur | Nouvel essai de plus en plus espacé ; le reste continue                              |
-| Écriture en base impossible   | Erreur dans les logs ; le direct continue                                            |
+| Écriture en base impossible   | Erreur dans les logs ; le direct continue, et le journal reprend seul                |
 | Erreur imprévue               | Arrêt, redémarrage par Docker, état rechargé depuis Home Assistant                   |
 
 ## Livraison
