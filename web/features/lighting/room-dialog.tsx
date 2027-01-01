@@ -76,7 +76,9 @@ function BulbControls({ bulb }: { bulb: LightBulb }) {
 	const isIgnored = !canCommand || isPending;
 	const circle = cn(
 		"text-metric flex size-12 items-center justify-center rounded-full border-3 text-xs font-semibold",
-		isOn ? "border-primary bg-lighting text-black" : "border-foreground",
+		isOn
+			? "border-primary bg-lighting text-black"
+			: "border-dashed border-foreground",
 	);
 	return (
 		<li className="flex flex-col items-center gap-y-4">
@@ -84,7 +86,7 @@ function BulbControls({ bulb }: { bulb: LightBulb }) {
 				{bulb.name}
 			</span>
 			{isOn === null ? (
-				<span className={cn(circle, "border-dashed")}>
+				<span className={cn(circle, "opacity-50")}>
 					<span aria-hidden="true">{short}</span>
 					<span className="sr-only">{full}</span>
 				</span>
