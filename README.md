@@ -17,6 +17,15 @@ npm run check        # lint, types et tests
 
 Les variables se règlent dans un fichier `.env`, sur le modèle de `.env.example`. `HOME_ASSISTANT_URL` et `HOME_ASSISTANT_TOKEN` sont obligatoires : sans elles, le serveur refuse de démarrer.
 
+Trois variables facultatives servent aux phases du soleil, demandées à [MET Norway](https://api.met.no/) :
+
+| Variable                | Par défaut          | Rôle                                                  |
+| ----------------------- | ------------------- | ----------------------------------------------------- |
+| `LATITUDE`, `LONGITUDE` | `48.8566`, `2.3522` | Position, en degrés. MET Norway en reçoit 4 décimales |
+| `MET_NO_USER_AGENT`     | `Okaeri/<version>`  | MET Norway demande d'y mettre un moyen de contact     |
+
+Sans contact, MET Norway peut refuser les demandes. En mettre un, comme `Okaeri/1.0 https://okaeri.example.org`, seulement dans le `.env` et jamais dans ce dépôt, qui est public.
+
 ## Déploiement
 
 Chaque fusion sur `main` publie `ghcr.io/gclems/okaeri-hono`. Le déploiement sur `homeserver` ne part que si la variable de dépôt `DEPLOY_ENABLED` vaut `true`. Il demande les secrets `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE` et `SSH_PRIVATE_KEY`, et le service ci-dessous dans `~/Projects/homeserver/compose.yaml`. L'image reste privée : le Raspberry Pi reçoit un accès temporaire à chaque déploiement. La dernière version déployée avec succès y porte aussi l'étiquette `latest` : `docker compose up -d okaeri-hono` la relance sans accès au registre.
@@ -34,6 +43,9 @@ services:
       HOME_ASSISTANT_URL: homeassistant.example:8123 # sans ws:// ni chemin
       HOME_ASSISTANT_SCHEME: wss # ou ws
       HOME_ASSISTANT_TOKEN: ${HOME_ASSISTANT_TOKEN} # dans le .env voisin
+      LATITUDE: ${LATITUDE:-} # facultatif, comme les deux suivantes
+      LONGITUDE: ${LONGITUDE:-}
+      MET_NO_USER_AGENT: ${MET_NO_USER_AGENT:-}
       # OKAERI_ALLOWED_HOSTS: okaeri.example.org # seulement pour un nom public
     # networks: [reseau-de-home-assistant] # si son adresse est un nom Docker
     volumes:

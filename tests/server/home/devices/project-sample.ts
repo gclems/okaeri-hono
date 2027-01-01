@@ -1,6 +1,9 @@
 import type { Device } from "#shared/devices.ts";
 import { device as sharedDevice } from "#shared/devices.ts";
-import { createHomeState } from "../../../../server/home/home-state.ts";
+import {
+	createHomeState,
+	type Forecasts,
+} from "../../../../server/home/home-state.ts";
 import { entity } from "../create-home.ts";
 import { type Sample, samples, toState } from "../sample-home.ts";
 
@@ -13,12 +16,19 @@ type Options = {
 	duplicate?: string;
 	manufacturer?: string;
 	model?: string;
+	forecasts?: Forecasts;
 };
 
 /** What the screens receive of one sample, or null. */
 export function projectSample(
 	name: keyof typeof samples,
-	{ values = {}, missing = [], duplicate = "", ...overrides }: Options = {},
+	{
+		values = {},
+		missing = [],
+		duplicate = "",
+		forecasts,
+		...overrides
+	}: Options = {},
 ): Device | null {
 	const { device, states } = samples[name];
 	const endsWith = (id: string) => (ending: string) => id.endsWith(ending);
@@ -36,6 +46,7 @@ export function projectSample(
 	home.setDevices([{ ...device, ...overrides }]);
 	home.setEntities(kept.map(([id]) => entity(id, device.id)));
 	home.setStates(kept.map(([id, sample]) => toState(id, sample)));
+	if (forecasts) home.setForecasts(device.id, forecasts);
 	const [projection] = home.snapshot().devices;
 	return projection ? sharedDevice.parse(projection) : null;
 }

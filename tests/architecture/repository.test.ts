@@ -34,6 +34,15 @@ describe("repository rules", () => {
 		expect(offenders).toEqual([]);
 	});
 
+	it("F11: tables are only described by the schema", () => {
+		const offenders = sourceFiles().filter((file) =>
+			/sqliteTable\(|create\s+(temp\w*\s+)?table/i.test(
+				readFileSync(file, "utf8"),
+			),
+		);
+		expect(offenders).toEqual([join(root, "server/db/schema.ts")]);
+	});
+
 	it("F12: every dependency is pinned to an exact version", () => {
 		const manifest = JSON.parse(
 			readFileSync(join(root, "package.json"), "utf8"),

@@ -24,6 +24,7 @@ const initial = {
 		type: "snapshot",
 		buildId: "one",
 		home: { connected: true, rooms: [salon], devices: [bulb("a"), bulb("b")] },
+		sun: [],
 	}),
 };
 
@@ -33,12 +34,14 @@ it("F4: a snapshot replaces everything", () => {
 			type: "snapshot",
 			buildId: "one",
 			home: { connected: false, rooms: [], devices: [bulb("c")] },
+			sun: [],
 		}),
 	).toEqual({
 		isLoaded: true,
 		isHomeAssistantConnected: false,
 		rooms: [],
 		devices: new Map([["c", bulb("c")]]),
+		sunPhases: [],
 	});
 });
 
@@ -76,4 +79,19 @@ it("accepts commands only when both links work", () => {
 	expect(selectCanCommand({ ...ready, isHomeAssistantConnected: false })).toBe(
 		false,
 	);
+});
+
+it("keeps the sun, and nothing else changes with it", () => {
+	const phases = [
+		{
+			date: "2027-01-15",
+			sunrise: null,
+			sunset: null,
+			solarNoon: null,
+			solarMidnight: null,
+		},
+	];
+	expect(applyMessage(initial, { type: "sun.updated", phases })).toEqual({
+		sunPhases: phases,
+	});
 });

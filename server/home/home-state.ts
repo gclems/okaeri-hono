@@ -1,4 +1,9 @@
-import type { Device, Room as DisplayedRoom } from "#shared/devices.ts";
+import type {
+	Device,
+	Room as DisplayedRoom,
+	Weather,
+	WeatherCondition,
+} from "#shared/devices.ts";
 import type { HomeChange, HomeSnapshot } from "#shared/live-messages.ts";
 import {
 	type DeviceDefinition,
@@ -45,6 +50,31 @@ export type EntityState = {
 	attributes: Record<string, unknown>;
 };
 
+/** What `weather` tells about a device (C5). Its days are those of Paris. */
+export type Forecasts = Pick<
+	Weather,
+	"minTemperature" | "maxTemperature" | "hourlyForecasts" | "dailyForecasts"
+>;
+
+/** An entity that can give forecasts. */
+export type ForecastSource = {
+	deviceId: string;
+	entityId: string;
+	temperatureUnit: string | null;
+};
+
+export type ForecastKind = "hourly" | "daily";
+
+/** One forecast, as Home Assistant gives it. */
+export type Forecast = {
+	at: Date;
+	condition: WeatherCondition | null;
+	/** The highest one, for a day. */
+	temperature: number | null;
+	lowTemperature: number | null;
+	humidity: number | null;
+};
+
 /** A count is null until Home Assistant has given the matching list once. */
 export type HomeCounts = {
 	rooms: number | null;
@@ -63,6 +93,8 @@ export function isKeptEntity(
 }
 
 const isInput = (entityId: string) => entityId.startsWith("input_");
+
+const isWeather = (entityId: string) => entityId.startsWith("weather.");
 
 /** Good enough for what is displayed: plain data, always built the same way. */
 const isSame = (a: unknown, b: unknown) =>
@@ -95,6 +127,9 @@ export function createHomeState({
 	// any order, and a state received too early would otherwise be lost.
 	let states = new Map<string, EntityState>();
 
+	/** By device. They come from `weather`, and are not entities (C5). */
+	const forecasts = new Map<string, Forecasts>();
+
 	let displayedRooms: DisplayedRoom[] = [];
 	const displayedDevices = new Map<string, Device>();
 	const failingDevices = new Set<string>();
@@ -114,7 +149,12 @@ export function createHomeState({
 			);
 			for (const definition of definitions) {
 				if (!definition.matches(device)) continue;
-				const projection = projectDevice(definition, device, find);
+				const projection = projectDevice(
+					definition,
+					device,
+					find,
+					forecasts.get(deviceId),
+				);
 				if (projection) {
 					failingDevices.delete(deviceId);
 					return projection;
@@ -196,6 +236,25 @@ export function createHomeState({
 			states.delete(entityId);
 			refreshEntity(entityId);
 		},
+		/** Can come before the device itself. */
+		setForecasts(deviceId: string, next: Forecasts): void {
+			forecasts.set(deviceId, next);
+			refreshDevice(deviceId);
+		},
+		/** The weather entities of displayed devices, which can give forecasts. */
+		forecastSources: (): ForecastSource[] =>
+			[...displayedDevices.values()].flatMap(({ id, type }) => {
+				const entity =
+					type === "weather" &&
+					entitiesByDevice.get(id)?.find((item) => isWeather(item.id));
+				if (!entity) return [];
+				const unit = states.get(entity.id)?.attributes.temperature_unit;
+				return {
+					deviceId: id,
+					entityId: entity.id,
+					temperatureUnit: typeof unit === "string" ? unit : null,
+				};
+			}),
 
 		/** What a screen displays. Later changes are told to `subscribe`. */
 		snapshot: (): HomeSnapshot => ({

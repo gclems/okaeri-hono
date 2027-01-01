@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Device, Room } from "#shared/devices.ts";
 import type { LiveMessage } from "#shared/live-messages.ts";
+import type { SunPhase } from "#shared/sun.ts";
 import type { Link } from "./live-stream.ts";
 
 export type HomeStore = {
@@ -11,6 +12,8 @@ export type HomeStore = {
 	isHomeAssistantConnected: boolean;
 	rooms: Room[];
 	devices: ReadonlyMap<string, Device>;
+	/** Around today, in order. Not displayed yet. */
+	sunPhases: SunPhase[];
 };
 
 /** Without both links, a command would not leave, or its effect not be seen. */
@@ -41,6 +44,7 @@ export function applyMessage(
 				devices: new Map(
 					message.home.devices.map((device) => [device.id, device]),
 				),
+				sunPhases: message.sun,
 			};
 		case "device.updated":
 			return {
@@ -53,6 +57,8 @@ export function applyMessage(
 		}
 		case "rooms.updated":
 			return { rooms: message.rooms };
+		case "sun.updated":
+			return { sunPhases: message.phases };
 		case "home-assistant.status":
 			return { isHomeAssistantConnected: message.connected };
 	}
@@ -64,4 +70,5 @@ export const useHomeStore = create<HomeStore>(() => ({
 	isHomeAssistantConnected: false,
 	rooms: [],
 	devices: new Map(),
+	sunPhases: [],
 }));

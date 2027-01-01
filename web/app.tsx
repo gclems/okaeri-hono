@@ -7,13 +7,21 @@ import { ConnectionStatus } from "./features/connection/connection-status.tsx";
 import { DoorCard } from "./features/door/door-card.tsx";
 import { EnergyCard } from "./features/energy/energy-card.tsx";
 import { LightingCard } from "./features/lighting/lighting-card.tsx";
+import { WeatherBackground } from "./features/weather/weather-background.tsx";
+import { WeatherCard } from "./features/weather/weather-card.tsx";
 
 export function App() {
 	return (
 		<ShantyRoot toast tooltip>
+			<WeatherBackground />
 			<main className="min-h-dvh p-2 md:p-4">
 				<h1 className="sr-only">Okaeri</h1>
 				<ConnectionStatus />
+				<div className="mb-4 flex justify-end">
+					<div className="@container w-full max-w-130 md:w-4/5 lg:w-1/2 2xl:w-1/3">
+						<WeatherCard />
+					</div>
+				</div>
 				<div className="flex flex-col gap-4 lg:flex-row lg:items-start">
 					<div className="grid min-w-0 flex-1 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
 						<ComfortCard className="min-w-0" />

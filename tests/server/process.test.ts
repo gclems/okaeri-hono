@@ -1,13 +1,22 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Health } from "#shared/api.ts";
+import { parisDate } from "#shared/paris-date.ts";
+import { startOfParisDay } from "../../server/lib/paris-clock.ts";
 import {
 	FakeHomeAssistant,
+	state,
 	TOKEN,
 } from "./home-assistant/fake-home-assistant.ts";
 import { LiveReader } from "./http/live-reader.ts";
@@ -36,8 +45,9 @@ function start(environment: Record<string, string>, script = "server/main.ts") {
 		env: {
 			...process.env,
 			DATABASE_PATH: join(folder, "data/okaeri.sqlite"),
-			// Nothing listens on this port.
+			// Nothing listens on port 1.
 			HOME_ASSISTANT_URL: "127.0.0.1:1",
+			MET_NO_URL: "http://127.0.0.1:1",
 			HOME_ASSISTANT_SCHEME: "ws",
 			HOME_ASSISTANT_TOKEN: TOKEN,
 			...environment,
@@ -82,6 +92,7 @@ it("F13: serves screens without Home Assistant, and stops at once", async () => 
 					type: "snapshot",
 					buildId: "dev",
 					home: { connected: false, rooms: [], devices: [] },
+					sun: [],
 				},
 			]);
 	} finally {
@@ -92,6 +103,17 @@ it("F13: serves screens without Home Assistant, and stops at once", async () => 
 	// Well before the server cuts what is left by force.
 	expect(performance.now() - startedAt).toBeLessThan(2_000);
 	expect(output.text).toContain("Okaeri stopped");
+}, 10_000);
+
+it("refuses to start with a database it cannot migrate", async () => {
+	mkdirSync(join(folder, "data"));
+	writeFileSync(
+		join(folder, "data/okaeri.sqlite"),
+		"This is not a database, and long enough to tell.",
+	);
+	const { output, exit } = start({ PORT: String(await freePort()) });
+	expect((await exit)[0]).toBe(1);
+	expect(output.text).toContain("The database could not be migrated");
 }, 10_000);
 
 it("refuses to start with an invalid configuration", async () => {
@@ -147,6 +169,66 @@ describe("with Home Assistant", () => {
 		rmSync(join(folder, "data"), { recursive: true });
 		expect(await runOnce()).toEqual(first);
 	}, 15_000);
+
+	it("F14: still knows the past hours of the day after a restart", async () => {
+		const entityId = "weather.ville_inventee";
+		fake.home.devices.push({
+			id: "weather",
+			name: "Ville inventée",
+			manufacturer: "Météo-France",
+			model: "Météo-France mobile API",
+			entry_type: "service",
+		});
+		fake.home.entities.push({ entity_id: entityId, device_id: "weather" });
+		fake.home.states.push(state(entityId, "rainy", { temperature_unit: "°C" }));
+		const midnight = startOfParisDay(parisDate(new Date()));
+		const first = { datetime: midnight.toISOString(), temperature: 1 };
+		const last = {
+			datetime: new Date(midnight.getTime() + 25 * 3_600_000).toISOString(),
+			temperature: 2,
+		};
+
+		/** The hours that a screen knows, once Home Assistant has answered. */
+		async function readHours() {
+			fake.forecastReads = [];
+			fake.change(entityId, "rainy");
+			const port = await freePort();
+			const { child, output, exit } = start({
+				PORT: String(port),
+				HOME_ASSISTANT_URL: fake.address,
+			});
+			try {
+				await expect
+					.poll(() => output.text, { timeout: 5_000 })
+					.toContain("Okaeri started");
+				const screen = await LiveReader.open(
+					`http://localhost:${port}/api/live`,
+				);
+				await expect.poll(() => fake.forecastReads).toHaveLength(2);
+				// Told after the forecasts, over the same connection.
+				fake.change(entityId, "fog");
+				const latest = () => {
+					const message = screen.messages.at(-1);
+					return message?.type === "device.updated" &&
+						message.device.type === "weather"
+						? message.device
+						: null;
+				};
+				await expect.poll(() => latest()?.condition).toBe("fog");
+				screen.close();
+				return latest()?.hourlyForecasts.map(({ at }) => at);
+			} finally {
+				child.kill("SIGTERM");
+				await exit;
+			}
+		}
+
+		fake.forecasts.hourly = [first, last];
+		const both = [first, last].map(({ datetime }) => datetime);
+		expect(await readHours()).toEqual(both);
+		fake.forecasts.hourly = [last];
+		expect(await readHours()).toEqual(both);
+	}, 20_000);
 
 	it("captures the home on the standard output alone", async () => {
 		fake.home.areas.push("malformed");

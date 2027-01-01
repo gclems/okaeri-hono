@@ -16,6 +16,11 @@ it("uses defaults for local development", () => {
 		databasePath: "data/okaeri.sqlite",
 		allowedHosts: [],
 		version: "dev",
+		metNorway: {
+			url: "https://api.met.no/weatherapi/sunrise/3.0/sun",
+			userAgent: "Okaeri/dev",
+			place: { latitude: 48.8566, longitude: 2.3522 },
+		},
 	});
 });
 
@@ -76,4 +81,37 @@ it("never repeats the token", () => {
 	};
 	expect(() => readConfig(swapped)).toThrow(/HOME_ASSISTANT_SCHEME/);
 	expect(() => readConfig(swapped)).not.toThrow(/secret-token/);
+});
+
+it("reads where the home is, and how to present itself to MET Norway", () => {
+	const read = (variables: Record<string, string>) =>
+		readConfig({ ...required, ...variables }).metNorway;
+	expect(
+		read({
+			LATITUDE: "-12.5",
+			LONGITUDE: "0",
+			MET_NO_USER_AGENT: "Okaeri/1.0 https://example.org",
+		}),
+	).toMatchObject({
+		place: { latitude: -12.5, longitude: 0 },
+		userAgent: "Okaeri/1.0 https://example.org",
+	});
+	// Docker Compose gives an empty text for what is not set.
+	expect(read({ LATITUDE: "", LONGITUDE: " ", MET_NO_USER_AGENT: "" })).toEqual(
+		readConfig(required).metNorway,
+	);
+	expect(
+		readConfig({ ...required, OKAERI_VERSION: "1a2b" }).metNorway.userAgent,
+	).toBe("Okaeri/1a2b");
+});
+
+it("rejects a wrong place without repeating it", () => {
+	const read = () =>
+		readConfig({ ...required, LATITUDE: "91.234", LONGITUDE: "2,35" });
+	expect(read).toThrow(/LATITUDE/);
+	expect(read).toThrow(/LONGITUDE/);
+	expect(read).not.toThrow(/91\.234|2,35/);
+	expect(() =>
+		readConfig({ ...required, MET_NO_USER_AGENT: "Okaeri é" }),
+	).toThrow(/MET_NO_USER_AGENT/);
 });

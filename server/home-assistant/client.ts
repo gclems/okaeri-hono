@@ -2,11 +2,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Command } from "../home/commands.ts";
 import type { HomeState } from "../home/home-state.ts";
 import type { Log } from "../lib/log.ts";
-import {
-	type CommandSender,
-	createCommandSender,
-	type Outcome,
-} from "./commands.ts";
+import { waitBeforeRetry } from "../lib/retry.ts";
+import { createCommandSender, type Link, type Outcome } from "./commands.ts";
 import {
 	answerWithin,
 	type Connection,
@@ -15,8 +12,9 @@ import {
 	openConnection,
 	RefusedTokenError,
 } from "./connection.ts";
+import { createForecastReader, type ForecastReader } from "./forecasts.ts";
 import { synchronize } from "./synchronize.ts";
-import { defaultTimings, type Timings, waitBeforeRetry } from "./timings.ts";
+import { defaultTimings, type Timings } from "./timings.ts";
 
 export type HomeAssistantOptions = Credentials & {
 	home: HomeState;
@@ -27,6 +25,8 @@ export type HomeAssistantOptions = Credentials & {
 export type HomeAssistant = {
 	/** Sends a command now, or not at all (F10). Never rejects. */
 	send: (command: Command) => Promise<Outcome>;
+	/** Only reads. Rejects at once when disconnected. */
+	readForecasts: ForecastReader["read"];
 	/** Closes the connection for good. */
 	stop: () => Promise<void>;
 };
@@ -41,9 +41,15 @@ export function startHomeAssistant(
 	const stopping = new AbortController();
 	const { log, timings = defaultTimings } = options;
 	const sender = createCommandSender({ log, timings });
-	const running = keepConnected(options, sender, stopping.signal);
+	const forecasts = createForecastReader({ log, timings });
+	const onOpen = (link: Link) => {
+		sender.open(link);
+		forecasts.open(link);
+	};
+	const running = keepConnected(options, onOpen, stopping.signal);
 	return {
 		send: sender.send,
+		readForecasts: forecasts.read,
 		stop: () => {
 			stopping.abort(new Error("Okaeri is stopping"));
 			return running;
@@ -53,7 +59,7 @@ export function startHomeAssistant(
 
 async function keepConnected(
 	options: HomeAssistantOptions,
-	sender: CommandSender,
+	onOpen: (link: Link) => void,
 	stopping: AbortSignal,
 ): Promise<void> {
 	const { log, timings = defaultTimings } = options;
@@ -62,7 +68,7 @@ async function keepConnected(
 
 	while (!stopping.aborted) {
 		const startedAt = performance.now();
-		const failure = await connectOnce(options, sender, timings, stopping);
+		const failure = await connectOnce(options, onOpen, timings, stopping);
 		if (stopping.aborted) return;
 
 		const wasStable = performance.now() - startedAt > timings.retryMaxMs;
@@ -88,7 +94,7 @@ async function keepConnected(
 /** Lives as long as one connection, and returns why it ended. */
 async function connectOnce(
 	options: HomeAssistantOptions,
-	sender: CommandSender,
+	onOpen: (link: Link) => void,
 	timings: Timings,
 	stopping: AbortSignal,
 ): Promise<Error> {
@@ -116,7 +122,7 @@ async function connectOnce(
 			signal,
 			// Not before: screens would take the previous state for the current one.
 			onLoaded: () => {
-				sender.open({
+				onOpen({
 					connection: opened,
 					signal,
 					giveUp: (reason) => ended.abort(reason),

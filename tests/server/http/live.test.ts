@@ -1,6 +1,7 @@
 import { once } from "node:events";
 import { connect } from "node:net";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { SunChange } from "#shared/live-messages.ts";
 import { createApp } from "../../../server/http/app.ts";
 import type { LiveOptions } from "../../../server/http/live.ts";
 import {
@@ -8,6 +9,7 @@ import {
 	startServer,
 } from "../../../server/http/server.ts";
 import { createHome, hueDevice, stateOf } from "../home/create-home.ts";
+import { noSun } from "../sun/no-sun.ts";
 import { LiveReader } from "./live-reader.ts";
 
 let home: ReturnType<typeof createHome>;
@@ -62,7 +64,7 @@ function createLiveApp(overrides: Partial<LiveOptions> = {}) {
 			entities: null,
 		}),
 		commands: { home, send: async () => "accepted" },
-		live: { home, stopping: stopping.signal, ...overrides },
+		live: { home, sun: noSun, stopping: stopping.signal, ...overrides },
 		onError,
 		hosts: { allowed: [], onRefused: () => {} },
 	});
@@ -198,4 +200,36 @@ it("opens nothing for a HEAD request, nor while stopping", async () => {
 	stopping.abort();
 	expect((await app.request("/api/live", { headers })).status).toBe(503);
 	expect(count()).toBe(0);
+});
+
+it("sends the sun with the snapshot, then each time it changes", async () => {
+	const day = {
+		sunrise: { at: "2027-01-15T07:30:00.000Z", azimuth: 120.5 },
+		sunset: null,
+		solarNoon: null,
+		solarMidnight: null,
+	};
+	const phases = [{ date: "2027-01-15", ...day }];
+	const listeners = new Set<(change: SunChange) => void>();
+	const reader = await open(
+		await listen({
+			sun: {
+				phases: () => phases,
+				subscribe: (listener) => {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+			},
+		}),
+	);
+	await vi.waitFor(() => expect(reader.messages).toHaveLength(1));
+	expect(reader.messages[0]).toMatchObject({ type: "snapshot", sun: phases });
+	const change: SunChange = {
+		type: "sun.updated",
+		phases: [...phases, { date: "2027-01-16", ...day }],
+	};
+	for (const listener of listeners) listener(change);
+	await vi.waitFor(() => expect(reader.messages[1]).toEqual(change));
+	reader.close();
+	await vi.waitFor(() => expect(listeners.size).toBe(0));
 });

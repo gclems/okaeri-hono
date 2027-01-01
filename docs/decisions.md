@@ -20,17 +20,17 @@ La colonne « Actif » dit quand le garde-fou existe réellement. Les étapes so
 
 ## État et flux
 
-| N°  | Décision                                                                               | Raison                                                   | Garde-fou                               | Actif   |
-| --- | -------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------- | ------- |
-| F2  | Home Assistant est la source de vérité ; l'état courant vit en mémoire                 | Home Assistant le renvoie en entier à chaque connexion   | Test de redémarrage sans base           | Oui     |
-| F3  | Identifiants de Home Assistant partout                                                 | Pas de table de correspondance                           | Types partagés                          | Oui     |
-| F4  | Flux SSE à sens unique, instantané complet à chaque connexion                          | Un écran ne garde jamais un état ancien                  | Test de coupure et de reprise           | Oui     |
-| F13 | Le serveur répond avant que Home Assistant soit joignable, et ferme les flux à l'arrêt | Un écran peut afficher la coupure ; l'arrêt reste rapide | Test de démarrage et d'arrêt            | Oui     |
-| F14 | Dates calculées en `Europe/Paris`                                                      | En UTC, « aujourd'hui » est faux autour de minuit        | Tests à minuit et au changement d'heure | Étape 6 |
-| C5  | `home` reçoit les prévisions météo comme une donnée d'entrée                           | Ce ne sont pas des entités Home Assistant                | Types et test de la météo               | Étape 6 |
-| C6  | Un appareil en erreur est signalé dans les logs et omis                                | Il ne doit pas bloquer les autres cartes                 | Test avec un appareil incomplet         | Oui     |
-| C8  | Une valeur indisponible vaut `null`, affichée « – », sans alerte                       | `0` ferait croire à une batterie vide                    | Test par appareil, ajouté avec chacun   | Oui     |
-| T3  | Les aides `input_*` restent côté serveur                                               | Aucune carte ne les lit                                  | Type de l'instantané                    | Oui     |
+| N°  | Décision                                                                               | Raison                                                   | Garde-fou                               | Actif |
+| --- | -------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------- | ----- |
+| F2  | Home Assistant est la source de vérité ; l'état courant vit en mémoire                 | Home Assistant le renvoie en entier à chaque connexion   | Test de redémarrage sans base           | Oui   |
+| F3  | Identifiants de Home Assistant partout                                                 | Pas de table de correspondance                           | Types partagés                          | Oui   |
+| F4  | Flux SSE à sens unique, instantané complet à chaque connexion                          | Un écran ne garde jamais un état ancien                  | Test de coupure et de reprise           | Oui   |
+| F13 | Le serveur répond avant que Home Assistant soit joignable, et ferme les flux à l'arrêt | Un écran peut afficher la coupure ; l'arrêt reste rapide | Test de démarrage et d'arrêt            | Oui   |
+| F14 | Dates calculées en `Europe/Paris`                                                      | En UTC, « aujourd'hui » est faux autour de minuit        | Tests à minuit et au changement d'heure | Oui   |
+| C5  | `home` reçoit les prévisions météo comme une donnée d'entrée                           | Ce ne sont pas des entités Home Assistant                | Types et test de la météo               | Oui   |
+| C6  | Un appareil en erreur est signalé dans les logs et omis                                | Il ne doit pas bloquer les autres cartes                 | Test avec un appareil incomplet         | Oui   |
+| C8  | Une valeur indisponible vaut `null`, affichée « – », sans alerte                       | `0` ferait croire à une batterie vide                    | Test par appareil, ajouté avec chacun   | Oui   |
+| T3  | Les aides `input_*` restent côté serveur                                               | Aucune carte ne les lit                                  | Type de l'instantané                    | Oui   |
 
 ## Commandes et sécurité
 
@@ -48,7 +48,7 @@ La colonne « Actif » dit quand le garde-fou existe réellement. Les étapes so
 
 | N°  | Décision                                                                                                              | Raison                                                        | Garde-fou                     | Actif   |
 | --- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------- | ------- |
-| F11 | Trois tables : `journal_events`, `hourly_forecasts`, `sun_phases`. `better-sqlite3`, Drizzle, migrations au démarrage | Le reste est redonné par Home Assistant                       | Test sur la liste des tables  | Étape 6 |
+| F11 | Trois tables : `journal_events`, `hourly_forecasts`, `sun_phases`. `better-sqlite3`, Drizzle, migrations au démarrage | Le reste est redonné par Home Assistant                       | Test sur la liste des tables  | Oui     |
 | C4  | Le journal suit les mêmes entités que Laravel pour chaque appareil reconnu, niveau de batterie compris                | Parité                                                        | Cas Pest repris               | Étape 7 |
 | C7  | Les écrans d'abord, le journal ensuite. Une erreur d'écriture n'arrête pas le direct                                  | Un disque plein ne doit pas figer l'affichage                 | Test avec une base en erreur  | Étape 7 |
 | T2  | Le journal ne suit que les appareils reconnus                                                                         | Rien n'y entre par hasard                                     | Test avec un appareil inconnu | Étape 7 |
