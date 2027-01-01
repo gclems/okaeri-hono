@@ -1,0 +1,289 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true,
+		"defaultBranch": "main"
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"lineWidth": 80
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"correctness": {
+				"noUnusedImports": "error"
+			},
+			"suspicious": {
+				"noDoubleEquals": "error"
+			}
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["shared/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["**", "!zod", "!./**", "!#shared/**"],
+										"message": "F6 : shared ne dépend que de Zod."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["web/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["**/server/**"],
+										"message": "F6 : web n'importe rien de server ; passer par #shared/api.ts."
+									},
+									{
+										"group": ["hono", "hono/**", "@hono/**"],
+										"message": "F7 : Hono reste dans server/http."
+									},
+									{
+										"group": [
+											"home-assistant-js-websocket",
+											"home-assistant-js-websocket/**"
+										],
+										"message": "F7 : la bibliothèque Home Assistant reste dans server/home-assistant."
+									},
+									{
+										"group": [
+											"better-sqlite3",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"node:sqlite"
+										],
+										"message": "F7 : SQL reste dans server/db, journal, weather et sun."
+									},
+									{
+										"group": ["node:*"],
+										"message": "F6 : web tourne dans le navigateur."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["server/home/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"**",
+											"!./**",
+											"!../home/**",
+											"!../devices/**",
+											"!../home-state.ts",
+											"!#shared/**"
+										],
+										"message": "F8 : home est pur et n'importe que home et shared."
+									}
+								]
+							}
+						},
+						"noRestrictedGlobals": {
+							"level": "error",
+							"options": {
+								"deniedGlobals": {
+									"fetch": "F8 : home ne fait ni réseau ni lecture d'environnement.",
+									"WebSocket": "F8 : home ne fait ni réseau ni lecture d'environnement.",
+									"EventSource": "F8 : home ne fait ni réseau ni lecture d'environnement.",
+									"process": "F8 : home ne fait ni réseau ni lecture d'environnement."
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["server/http/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"home-assistant-js-websocket",
+											"home-assistant-js-websocket/**"
+										],
+										"message": "F7 : la bibliothèque Home Assistant reste dans server/home-assistant."
+									},
+									{
+										"group": [
+											"better-sqlite3",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"node:sqlite"
+										],
+										"message": "F7 : SQL reste dans server/db, journal, weather et sun."
+									},
+									{
+										"group": ["**/web/**"],
+										"message": "F6 : seul web contient du code d'écran."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["server/home-assistant/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["hono", "hono/**", "@hono/**"],
+										"message": "F7 : Hono reste dans server/http."
+									},
+									{
+										"group": [
+											"better-sqlite3",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"node:sqlite"
+										],
+										"message": "F7 : SQL reste dans server/db, journal, weather et sun."
+									},
+									{
+										"group": ["**/web/**"],
+										"message": "F6 : seul web contient du code d'écran."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": [
+				"server/db/**",
+				"server/journal/**",
+				"server/weather/**",
+				"server/sun/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["hono", "hono/**", "@hono/**"],
+										"message": "F7 : Hono reste dans server/http."
+									},
+									{
+										"group": [
+											"home-assistant-js-websocket",
+											"home-assistant-js-websocket/**"
+										],
+										"message": "F7 : la bibliothèque Home Assistant reste dans server/home-assistant."
+									},
+									{
+										"group": ["**/web/**"],
+										"message": "F6 : seul web contient du code d'écran."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": [
+				"server/**",
+				"!server/home/**",
+				"!server/http/**",
+				"!server/home-assistant/**",
+				"!server/db/**",
+				"!server/journal/**",
+				"!server/weather/**",
+				"!server/sun/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["hono", "hono/**", "@hono/**"],
+										"message": "F7 : Hono reste dans server/http."
+									},
+									{
+										"group": [
+											"home-assistant-js-websocket",
+											"home-assistant-js-websocket/**"
+										],
+										"message": "F7 : la bibliothèque Home Assistant reste dans server/home-assistant."
+									},
+									{
+										"group": [
+											"better-sqlite3",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"node:sqlite"
+										],
+										"message": "F7 : SQL reste dans server/db, journal, weather et sun."
+									},
+									{
+										"group": ["**/web/**"],
+										"message": "F6 : seul web contient du code d'écran."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	]
+}

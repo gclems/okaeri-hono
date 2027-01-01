@@ -1,0 +1,174 @@
+# Architecture
+
+Okaeri est un seul processus Node.js. Il garde l'état de la maison en mémoire et le pousse aux écrans. Home Assistant reste la source de vérité ; SQLite ne conserve que ce que Home Assistant ne redonne pas.
+
+Les numéros entre parenthèses renvoient au [registre des décisions](decisions.md).
+
+```text
+Home Assistant ──états──▶ home ──changements──▶ http ──SSE──▶ écrans
+       ▲                   │ ▲
+       │                   │ └── prévisions (weather)
+       │                   └───▶ journal ──▶ SQLite
+       └──── commandes ◀── http ◀── POST /api ◀── écrans
+
+unifi et sun alimentent directement le flux vers les écrans.
+```
+
+## Organisation du code
+
+Le code est rangé par sujet métier (F6).
+
+```text
+server/
+  main.ts               assemble les modules, démarre, arrête
+  config.ts             variables d'environnement validées par Zod
+  home-assistant/       connexion unique, registres, commandes
+  home/
+    home-state.ts       état courant et calcul des changements
+    devices/            un fichier par type d'appareil
+  journal/              fusion des événements, lecture, purge
+  weather/              prévisions horaires et quotidiennes
+  sun/                  client MET Norway
+  unifi/                débit et accès Wi-Fi
+  http/                 routes Hono et flux SSE
+  db/                   schéma Drizzle et migrations
+  lib/                  supervision, logs
+shared/
+  api.ts                appels du front : méthode, adresse, schéma
+  devices.ts            types des appareils affichés
+  live-messages.ts      messages du flux en direct
+web/
+  live/                 flux SSE, store Zustand, client d'appel
+  features/             une carte ou un écran par dossier
+  ui/                   composants sans métier
+  styles/               thèmes jour et nuit
+tests/
+  architecture/         garde-fous du registre
+```
+
+Seul `main.ts` relie les modules, par de simples paramètres de fonction. Pas de conteneur d'injection ni de bus d'événements global. Zod valide ce qui entre : configuration, commandes, messages de Home Assistant. À l'intérieur, les types suffisent.
+
+## Un appareil, un fichier
+
+`defineDevice` réunit la reconnaissance, l'affichage et le journal (F5). L'exemple montre la forme :
+
+```ts
+export const aqaraLock = defineDevice({
+	matches: (device) =>
+		device.manufacturer === "Aqara" && device.model === "Aqara Smart Lock U200",
+
+	// What the screens see
+	project: (device, find): DoorLock | null => {
+		const lock = find.byDomain("lock");
+		if (!lock) return null;
+		return {
+			type: "door_lock",
+			id: device.id,
+			name: device.name,
+			roomId: device.areaId,
+			lock: {
+				entityId: lock.entityId,
+				status: toLockStatus(lock.state),
+				changedBy: lock.attributes.changed_by ?? null,
+			},
+			isRemotelyControllable:
+				find.bySuffix("select", "mode_de_fonctionnement")?.state !==
+				"no_remote_lock_unlock",
+			battery: find.battery(),
+		};
+	},
+
+	// What the journal keeps
+	journal: [
+		{ domain: "lock", attributes: ["changed_by"] },
+		{ domain: "binary_sensor", suffix: "actionneur" },
+		{ domain: "binary_sensor", suffix: "batterie" },
+		{ domain: "select", suffix: "mode_de_fonctionnement" },
+		{ domain: "sensor", suffix: "batterie" },
+	],
+});
+```
+
+- La recherche par suffixe gère le cas où Home Assistant ajoute `_2` à toutes les entités d'un appareil.
+- Une valeur `unavailable` ou `unknown` devient `null` (C8).
+- Une erreur dans `project` est signalée dans les logs et l'appareil est omis (C6).
+- La météo reçoit en plus ses prévisions, fournies à `home` par `weather` (C5).
+
+## Un état change
+
+1. `home-assistant` signale les entités modifiées.
+2. `home` recalcule l'appareil concerné et le compare à sa version précédente.
+3. Si l'affichage change, le serveur pousse l'appareil à tous les écrans.
+4. Le journal enregistre ensuite le changement si l'appareil le demande (C7), en fusionnant ceux de moins de 2 secondes.
+
+Au redémarrage, le journal compare l'état reçu au dernier événement connu. Un changement survenu pendant l'arrêt est enregistré à l'heure du redémarrage.
+
+## Un écran se connecte
+
+Le premier message est toujours un instantané complet (F4).
+
+```ts
+type LiveMessage =
+	| { type: "snapshot"; buildId: string; home: HomeSnapshot }
+	| { type: "device.updated"; device: Device }
+	| { type: "device.removed"; deviceId: string }
+	| { type: "rooms.updated"; rooms: Room[] }
+	| { type: "network.updated"; network: NetworkRate }
+	| { type: "sun.updated"; phases: SunPhase[] }
+	| { type: "journal.updated" }
+	| { type: "home-assistant.status"; connected: boolean };
+```
+
+- Si `buildId` diffère de la version chargée, l'écran se recharge.
+- Un signal toutes les 15 secondes permet à l'écran de détecter une connexion morte.
+- Un écran figé qui ne lit plus son flux est coupé au-delà d'un volume en attente fixé. Il reçoit un instantané en revenant.
+- Le serveur répond même si Home Assistant est injoignable, et l'instantané le signale (F13).
+
+## Un écran envoie une commande
+
+Chaque appel est décrit une fois dans `shared/api.ts` (T1) :
+
+```ts
+export const api = {
+	setRoomLights: {
+		method: "POST",
+		path: "/api/rooms/:roomId/lights",
+		body: z.object({ state: z.enum(["on", "off"]) }),
+	},
+} as const;
+```
+
+La route valide la demande, `home` vérifie que l'appareil existe et accepte la commande, puis elle part sur la connexion ouverte. Home Assistant ne répond qu'une fois l'action terminée.
+
+| Réponse | Sens                                                                        |
+| ------- | --------------------------------------------------------------------------- |
+| `202`   | Accepté par Home Assistant. Le nouvel état arrive par le flux               |
+| `422`   | Demande invalide, ou refusée par les règles d'Okaeri                        |
+| `502`   | Refusé par Home Assistant                                                   |
+| `503`   | Home Assistant coupé : rien n'est envoyé (F10)                              |
+| `504`   | Aucune réponse en 10 secondes. Afficher « non confirmé », jamais « échoué » |
+
+Les scripts `synchronized_lights_toggle` passent par une file (C2). La protection CSRF couvre tout `/api` (C1). Aucune route ne déverrouille (F9).
+
+## Données
+
+| Table              | Contenu                                         | Conservation                                                        |
+| ------------------ | ----------------------------------------------- | ------------------------------------------------------------------- |
+| `journal_events`   | Entité, valeur, attributs, clés modifiées, date | 7 jours                                                             |
+| `hourly_forecasts` | Prévisions horaires                             | Depuis minuit, car Home Assistant ne redonne pas les heures passées |
+| `sun_phases`       | Lever, coucher, midi et minuit solaires         | 7 jours avant et après                                              |
+
+Les migrations s'appliquent au démarrage, avant d'accepter des connexions. Le journal se lit par pages, et seulement quand sa carte est affichée.
+
+## Pannes
+
+| Panne                          | Comportement                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| Home Assistant coupé           | Reconnexion automatique ; les écrans gardent le dernier état et affichent la coupure |
+| UniFi ou MET Norway en erreur  | Nouvel essai de plus en plus espacé ; le reste continue                              |
+| Écriture du journal impossible | Erreur dans les logs ; le direct continue                                            |
+| Erreur imprévue                | Arrêt, redémarrage par Docker, état rechargé depuis Home Assistant                   |
+
+## Livraison
+
+Une image `linux/arm64`, un conteneur non root, un volume pour SQLite. Seul le front est compilé. `/healthz` vérifie le processus et la base, et signale une coupure de Home Assistant sans échouer.
