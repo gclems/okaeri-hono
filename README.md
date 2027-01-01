@@ -15,7 +15,7 @@ npm run dev:web      # la page, sur http://localhost:5173
 npm run check        # lint, types et tests
 ```
 
-Les variables se règlent dans un fichier `.env`, sur le modèle de `.env.example`.
+Les variables se règlent dans un fichier `.env`, sur le modèle de `.env.example`. `HOME_ASSISTANT_URL` et `HOME_ASSISTANT_TOKEN` sont obligatoires : sans elles, le serveur refuse de démarrer.
 
 ## Déploiement
 
@@ -30,9 +30,25 @@ services:
     init: true
     ports:
       - "3000:3000" # changer le premier nombre si le port est pris
+    environment:
+      HOME_ASSISTANT_URL: homeassistant.example:8123 # sans ws:// ni chemin
+      HOME_ASSISTANT_SCHEME: wss # ou ws
+      HOME_ASSISTANT_TOKEN: ${HOME_ASSISTANT_TOKEN} # dans le .env voisin
     volumes:
       - okaeri-hono-data:/data
 
 volumes:
   okaeri-hono-data:
 ```
+
+`/healthz` indique si Home Assistant est connecté, et le nombre de pièces, d'appareils et d'entités chargés.
+
+## Capturer la maison pour les tests
+
+Cette commande lit Home Assistant, sans rien modifier, et écrit un fichier anonymisé :
+
+```sh
+docker exec okaeri-hono node server/home-assistant/capture.ts > capture.json
+```
+
+Le fichier décrit les appareils qu'Okaeri reconnaît et les aides `input_*`. Les noms, identifiants, positions et textes libres sont remplacés. Les mesures restent réelles, comme le kilométrage ou les index du compteur. **Relire le fichier avant de le partager.**

@@ -7,11 +7,13 @@ export type AppOptions = {
 	/** Folder of the compiled front end. */
 	webRoot: string;
 	checkDatabase: () => void;
+	homeAssistantHealth: () => Health["homeAssistant"];
 	onError: (message: string, error: unknown) => void;
 };
 
 export function createApp(options: AppOptions): Hono {
-	const { version, webRoot, checkDatabase, onError } = options;
+	const { version, webRoot, checkDatabase, homeAssistantHealth, onError } =
+		options;
 	const app = new Hono();
 
 	app.onError((error, c) => {
@@ -21,12 +23,16 @@ export function createApp(options: AppOptions): Hono {
 
 	app.get("/healthz", (c) => {
 		c.header("Cache-Control", "no-store");
+		const common = { version, homeAssistant: homeAssistantHealth() };
 		try {
 			checkDatabase();
-			return c.json<Health>({ status: "ok", version, database: true });
+			return c.json<Health>({ status: "ok", ...common, database: true });
 		} catch (error) {
 			onError("Database check failed", error);
-			return c.json<Health>({ status: "error", version, database: false }, 503);
+			return c.json<Health>(
+				{ status: "error", ...common, database: false },
+				503,
+			);
 		}
 	});
 

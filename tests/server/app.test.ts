@@ -15,18 +15,32 @@ beforeAll(() => {
 
 afterAll(() => rmSync(webRoot, { recursive: true }));
 
+const homeAssistant = {
+	connected: false,
+	rooms: 2,
+	devices: null,
+	entities: null,
+};
+
 function app(checkDatabase = () => {}, onError = vi.fn()) {
-	return createApp({ version: "test", webRoot, checkDatabase, onError });
+	return createApp({
+		version: "test",
+		webRoot,
+		checkDatabase,
+		homeAssistantHealth: () => homeAssistant,
+		onError,
+	});
 }
 
 describe("/healthz", () => {
-	it("reports a healthy process", async () => {
+	it("stays healthy, and says so, while Home Assistant is down", async () => {
 		const response = await app().request("/healthz");
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			status: "ok",
 			version: "test",
 			database: true,
+			homeAssistant,
 		});
 	});
 
