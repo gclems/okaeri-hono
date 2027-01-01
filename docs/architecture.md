@@ -163,6 +163,8 @@ Si Home Assistant ne répond plus du tout, la connexion est coupée avec ce qui 
 
 La protection CSRF couvre tout `/api` (C1). Chaque commande exige en plus du JSON, même vide : un autre site ne peut pas en envoyer sans autorisation. Aucune route ne déverrouille (F9).
 
+Cette protection compare la page et l'API, qui ont la même adresse. Elle ne suffit donc pas contre un site qui ferait pointer son propre nom vers le Raspberry Pi (« DNS rebinding »). Toutes les routes vérifient en plus l'en-tête `Host` : adresse IP, nom sans point, suffixe privé (`.ts.net`, `.local`, `.lan`, `.home.arpa`, `.internal`) ou nom listé dans `OKAERI_ALLOWED_HOSTS`. Le reste reçoit `421`, et chaque nom refusé est écrit une fois dans les logs. `X-Forwarded-Host` est ignoré.
+
 ## Données
 
 | Table              | Contenu                                         | Conservation                                                        |

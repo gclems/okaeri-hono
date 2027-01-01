@@ -1,6 +1,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { api, type Health } from "#shared/api.ts";
+import { checkHost, type HostOptions } from "./allowed-hosts.ts";
 import { type CommandOptions, createCommandRoutes } from "./commands.ts";
 import { createLiveHandler, type LiveOptions } from "./live.ts";
 
@@ -12,6 +13,7 @@ export type AppOptions = {
 	homeAssistantHealth: () => Health["homeAssistant"];
 	live: Omit<LiveOptions, "buildId" | "onError">;
 	commands: CommandOptions;
+	hosts: HostOptions;
 	onError: (message: string, error: unknown) => void;
 };
 
@@ -24,6 +26,9 @@ export function createApp(options: AppOptions): Hono {
 		onError("Request failed", error);
 		return c.json({ error: "internal_error" }, 500);
 	});
+
+	// First, because it protects every route (C1).
+	app.use("*", checkHost(options.hosts));
 
 	app.get("/healthz", (c) => {
 		c.header("Cache-Control", "no-store");
@@ -40,7 +45,7 @@ export function createApp(options: AppOptions): Hono {
 		}
 	});
 
-	// First, because it protects everything under /api (C1).
+	// Before any other route of /api, which it protects as well (C1).
 	app.route("/", createCommandRoutes(options.commands));
 	app.get(
 		api.live.path,

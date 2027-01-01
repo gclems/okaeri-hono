@@ -27,6 +27,15 @@ const app = createApp({
 		// and nothing is sent.
 		send: (command) => homeAssistant.send(command),
 	},
+	hosts: {
+		allowed: config.allowedHosts,
+		onRefused: (host) =>
+			log.error(
+				"Host refused",
+				"If this address is yours, add its name to OKAERI_ALLOWED_HOSTS",
+				{ host },
+			),
+	},
 	live: { home, stopping: stopping.signal },
 	onError: log.error,
 });
