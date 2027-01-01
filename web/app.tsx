@@ -34,6 +34,7 @@ export function App() {
 						<DoorCard />
 						<BatteriesCard />
 						<EnergyCard />
+						{/* JournalCard is ready but hidden, as in Laravel: nothing reads the journal. */}
 					</div>
 				</div>
 			</main>

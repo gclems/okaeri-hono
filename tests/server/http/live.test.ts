@@ -9,6 +9,7 @@ import {
 	startServer,
 } from "../../../server/http/server.ts";
 import { createHome, hueDevice, stateOf } from "../home/create-home.ts";
+import { noJournal } from "../journal/no-journal.ts";
 import { noSun } from "../sun/no-sun.ts";
 import { LiveReader } from "./live-reader.ts";
 
@@ -64,7 +65,14 @@ function createLiveApp(overrides: Partial<LiveOptions> = {}) {
 			entities: null,
 		}),
 		commands: { home, send: async () => "accepted" },
-		live: { home, sun: noSun, stopping: stopping.signal, ...overrides },
+		journal: { home, journal: noJournal },
+		live: {
+			home,
+			sun: noSun,
+			journal: noJournal,
+			stopping: stopping.signal,
+			...overrides,
+		},
 		onError,
 		hosts: { allowed: [], onRefused: () => {} },
 	});

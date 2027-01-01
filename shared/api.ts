@@ -1,9 +1,18 @@
 import { z } from "zod";
+import { room } from "./devices.ts";
 
 const power = z.strictObject({ state: z.enum(["on", "off"]) });
 /** Nothing to say, but still JSON: see `server/http/commands.ts`. */
 const nothing = z.strictObject({});
 const component = z.int().min(0).max(255);
+
+/** Written in an address, where everything is text. */
+const count = (max: number) =>
+	z
+		.string()
+		.regex(/^\d{1,16}$/)
+		.transform(Number)
+		.pipe(z.int().min(1).max(max));
 
 /**
  * Calls made by the screens. `:id` is the one of a Home Assistant room or device,
@@ -12,6 +21,16 @@ const component = z.int().min(0).max(255);
 export const api = {
 	/** Server-sent events: a full snapshot, then changes (F4). */
 	live: { method: "GET", path: "/api/live" },
+	/** From the latest event to the oldest, by pages. */
+	journal: {
+		method: "GET",
+		path: "/api/journal",
+		query: z.strictObject({
+			limit: count(100).default(10),
+			/** The `next` of the previous page. */
+			before: count(Number.MAX_SAFE_INTEGER).optional(),
+		}),
+	},
 	setRoomLights: { method: "POST", path: "/api/rooms/:id/lights", body: power },
 	turnOffAllLights: {
 		method: "POST",
@@ -65,6 +84,31 @@ export const commandError = z.object({
 export type CommandFailure = z.infer<typeof commandFailure>;
 export type RoomFailure = z.infer<typeof roomFailure>;
 export type CommandError = z.infer<typeof commandError>;
+
+const journalEvent = z.object({
+	id: z.int(),
+	entityId: z.string(),
+	/** As known now: null once the entity, its device or its room is gone. */
+	entityName: z.string().nullable(),
+	device: z.object({ id: z.string(), name: z.string() }).nullable(),
+	room: room.nullable(),
+	/** As Home Assistant gives it, or null when it was not known (C8). */
+	value: z.string().nullable(),
+	attributes: z.record(z.string(), z.unknown()),
+	/** What differs from the previous event: "value", or names of attributes. */
+	changes: z.array(z.string()),
+	at: z.iso.datetime(),
+});
+
+/** Answer of `GET /api/journal`. */
+export const journalPage = z.object({
+	events: z.array(journalEvent),
+	/** Asks for what precedes. Null on the last page. */
+	next: z.int().nullable(),
+});
+
+export type JournalEvent = z.infer<typeof journalEvent>;
+export type JournalPage = z.infer<typeof journalPage>;
 
 /** Answer of `GET /healthz`. */
 export type Health = {

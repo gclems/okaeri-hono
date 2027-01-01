@@ -34,4 +34,16 @@ export const lixeeZlinky = defineDevice({
 		roomId: device.areaId,
 		...values,
 	}),
+
+	// The indexes alone: everything else changes every few seconds.
+	journal: [
+		"consumption",
+		"consumptionTier1",
+		"consumptionTier2",
+		"consumptionTier3",
+		"consumptionTier4",
+		"consumptionTier5",
+		"consumptionTier6",
+		"injectedEnergy",
+	],
 });

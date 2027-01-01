@@ -177,6 +177,8 @@ export const samples = {
 			"lock.porte": ["locked", { changed_by: "Keypad" }],
 			"select.porte_mode_de_fonctionnement": "normal",
 			"sensor.porte_batterie": ["66", "%"],
+			"binary_sensor.porte_actionneur": "on",
+			"binary_sensor.porte_batterie": "off",
 		},
 	},
 } satisfies Record<

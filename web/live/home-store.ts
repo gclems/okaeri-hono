@@ -14,6 +14,11 @@ export type HomeStore = {
 	devices: ReadonlyMap<string, Device>;
 	/** Around today, in order. Not displayed yet. */
 	sunPhases: SunPhase[];
+	/**
+	 * Changes when the journal may have: it does so itself, or the stream was cut
+	 * and could have missed it.
+	 */
+	journalRevision: number;
 };
 
 /** Without both links, a command would not leave, or its effect not be seen. */
@@ -45,6 +50,7 @@ export function applyMessage(
 					message.home.devices.map((device) => [device.id, device]),
 				),
 				sunPhases: message.sun,
+				journalRevision: state.journalRevision + 1,
 			};
 		case "device.updated":
 			return {
@@ -59,6 +65,8 @@ export function applyMessage(
 			return { rooms: message.rooms };
 		case "sun.updated":
 			return { sunPhases: message.phases };
+		case "journal.updated":
+			return { journalRevision: state.journalRevision + 1 };
 		case "home-assistant.status":
 			return { isHomeAssistantConnected: message.connected };
 	}
@@ -71,4 +79,5 @@ export const useHomeStore = create<HomeStore>(() => ({
 	rooms: [],
 	devices: new Map(),
 	sunPhases: [],
+	journalRevision: 0,
 }));

@@ -27,6 +27,9 @@ const sunChange = z.object({
 	phases: z.array(sunPhase),
 });
 
+/** Without content: only a screen that displays the journal reads it. */
+const journalChange = z.object({ type: z.literal("journal.updated") });
+
 const snapshot = z.object({
 	type: z.literal("snapshot"),
 	buildId: z.string(),
@@ -39,11 +42,13 @@ export const liveMessage = z.discriminatedUnion("type", [
 	snapshot,
 	...homeChange.options,
 	sunChange,
+	journalChange,
 ]);
 
 export type HomeSnapshot = z.infer<typeof homeSnapshot>;
 export type HomeChange = z.infer<typeof homeChange>;
 export type SunChange = z.infer<typeof sunChange>;
+export type JournalChange = z.infer<typeof journalChange>;
 export type LiveMessage = z.infer<typeof liveMessage>;
 
 /**

@@ -8,6 +8,7 @@ import type { HomeChange, HomeSnapshot } from "#shared/live-messages.ts";
 import {
 	type DeviceDefinition,
 	projectDevice,
+	readJournaled,
 } from "./devices/define-device.ts";
 import { devices as knownDevices } from "./devices/index.ts";
 import { findEntities } from "./find-entities.ts";
@@ -48,6 +49,13 @@ export type EntityState = {
 	entityId: string;
 	value: string | null;
 	attributes: Record<string, unknown>;
+};
+
+/** Where an entity stands in the home. Each part is null when it is not known. */
+export type EntityPlace = {
+	entityName: string | null;
+	device: { id: string; name: string } | null;
+	room: DisplayedRoom | null;
 };
 
 /** What `weather` tells about a device (C5). Its days are those of Paris. */
@@ -132,21 +140,38 @@ export function createHomeState({
 
 	let displayedRooms: DisplayedRoom[] = [];
 	const displayedDevices = new Map<string, Device>();
+	/** How each displayed device was recognized: no other is journaled (T2). */
+	const recognized = new Map<string, DeviceDefinition>();
 	const failingDevices = new Set<string>();
+	const failingJournals = new Set<string>();
 	const listeners = new Set<(change: HomeChange) => void>();
+	const journalListeners = new Set<(states: EntityState[]) => void>();
 
 	function emit(change: HomeChange): void {
 		for (const listener of listeners) listener(change);
 	}
 
+	const findAmong = (deviceId: string) =>
+		findEntities(entitiesByDevice.get(deviceId) ?? [], (entityId) =>
+			states.get(entityId),
+		);
+
+	/** Said once, until it works again (C6). */
+	function report(
+		failing: Set<string>,
+		deviceId: string,
+		error: unknown,
+	): void {
+		if (!failing.has(deviceId)) onDeviceError(deviceId, error);
+		failing.add(deviceId);
+	}
+
 	function project(deviceId: string): Device | null {
+		recognized.delete(deviceId);
 		const device = devices?.get(deviceId);
 		if (!device) return null;
 		try {
-			const find = findEntities(
-				entitiesByDevice.get(deviceId) ?? [],
-				(entityId) => states.get(entityId),
-			);
+			const find = findAmong(deviceId);
 			for (const definition of definitions) {
 				if (!definition.matches(device)) continue;
 				const projection = projectDevice(
@@ -156,16 +181,34 @@ export function createHomeState({
 					forecasts.get(deviceId),
 				);
 				if (projection) {
+					recognized.set(deviceId, definition);
 					failingDevices.delete(deviceId);
 					return projection;
 				}
 			}
 			failingDevices.delete(deviceId);
 		} catch (error) {
-			if (!failingDevices.has(deviceId)) onDeviceError(deviceId, error);
-			failingDevices.add(deviceId);
+			report(failingDevices, deviceId, error);
 		}
 		return null;
+	}
+
+	/**
+	 * Tells the journal where a device stands, changed or not. Nothing while the
+	 * home is not fully loaded: a cut is not an event.
+	 */
+	function tellJournal(deviceId: string): void {
+		const definition = recognized.get(deviceId);
+		if (!isConnected || !definition || journalListeners.size === 0) return;
+		try {
+			const journaled = readJournaled(definition, findAmong(deviceId))
+				// Gone, or never given: there is nothing to say about it.
+				.filter(({ entityId }) => states.has(entityId));
+			for (const listener of journalListeners) listener(journaled);
+			failingJournals.delete(deviceId);
+		} catch (error) {
+			report(failingJournals, deviceId, error);
+		}
 	}
 
 	/** Tells listeners only if what they display changes. */
@@ -179,6 +222,8 @@ export function createHomeState({
 			displayedDevices.set(deviceId, device);
 			emit({ type: "device.updated", device });
 		}
+		// Screens first (C7).
+		tellJournal(deviceId);
 	}
 
 	function refreshDevices(): void {
@@ -196,6 +241,7 @@ export function createHomeState({
 			if (connected === isConnected) return;
 			isConnected = connected;
 			emit({ type: "home-assistant.status", connected });
+			for (const deviceId of recognized.keys()) tellJournal(deviceId);
 		},
 		setRooms(list: Room[]): void {
 			rooms = byId(list);
@@ -269,6 +315,25 @@ export function createHomeState({
 		subscribe(listener: (change: HomeChange) => void): () => void {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
+		},
+		/**
+		 * Gives the state of journaled entities: all of them once connected, then
+		 * those of a device each time it is heard of, changed or not. Always after
+		 * the screens (C7). Returns a function that stops it.
+		 */
+		subscribeToJournal(listener: (states: EntityState[]) => void): () => void {
+			journalListeners.add(listener);
+			return () => journalListeners.delete(listener);
+		},
+		locate: (entityId: string): EntityPlace => {
+			const entity = entities?.get(entityId);
+			const device = devices?.get(entity?.deviceId ?? "");
+			const room = rooms?.get(device?.areaId ?? "");
+			return {
+				entityName: entity?.name ?? null,
+				device: device ? { id: device.id, name: device.name } : null,
+				room: room ? { id: room.id, name: room.name } : null,
+			};
 		},
 
 		/**

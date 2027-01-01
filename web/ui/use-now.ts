@@ -26,8 +26,10 @@ function subscribe(listener: () => void): () => void {
 export function useNow<Value extends string | number>(
 	read: (now: Date) => Value,
 ): Value {
-	return useSyncExternalStore(subscribe, () => {
+	const current = () => {
 		if (listeners.size === 0) now = new Date();
 		return read(now);
-	});
+	};
+	// Twice, so that tests can also render without a browser.
+	return useSyncExternalStore(subscribe, current, current);
 }

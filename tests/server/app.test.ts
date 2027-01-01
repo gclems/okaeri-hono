@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHomeState } from "../../server/home/home-state.ts";
 import { createApp } from "../../server/http/app.ts";
+import { noJournal } from "./journal/no-journal.ts";
 import { noSun } from "./sun/no-sun.ts";
 
 let webRoot: string;
@@ -31,9 +32,11 @@ function app(checkDatabase = () => {}, onError = vi.fn()) {
 		checkDatabase,
 		homeAssistantHealth: () => homeAssistant,
 		commands: { home: createHomeState(), send: async () => "accepted" },
+		journal: { home: createHomeState(), journal: noJournal },
 		live: {
 			home: createHomeState(),
 			sun: noSun,
+			journal: noJournal,
 			stopping: new AbortController().signal,
 		},
 		onError,

@@ -8,6 +8,7 @@ import {
 	type RunningServer,
 	startServer,
 } from "../../../server/http/server.ts";
+import { noJournal } from "../journal/no-journal.ts";
 import { noSun } from "../sun/no-sun.ts";
 
 const allowed = ["okaeri.example.org"];
@@ -98,7 +99,13 @@ function createTestApp() {
 			...home.counts(),
 		}),
 		commands: { home, send: async () => "accepted" },
-		live: { home, sun: noSun, stopping: new AbortController().signal },
+		journal: { home, journal: noJournal },
+		live: {
+			home,
+			sun: noSun,
+			journal: noJournal,
+			stopping: new AbortController().signal,
+		},
 		onError: () => {},
 		hosts: { allowed, onRefused },
 	});

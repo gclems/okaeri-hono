@@ -1,5 +1,5 @@
 import type { Device } from "#shared/devices.ts";
-import type { Forecasts, HomeDevice } from "../home-state.ts";
+import type { EntityState, Forecasts, HomeDevice } from "../home-state.ts";
 import type { Reader } from "./readers.ts";
 
 export type FoundEntity = {
@@ -39,6 +39,8 @@ export type DeviceDefinition<Read extends Entities = Entities> = {
 		/** Of a weather device (C5). Null until they are known. */
 		forecasts?: Forecasts | null,
 	): Device | null;
+	/** What the journal follows, among the names above (C4). */
+	journal: readonly NoInfer<keyof Read & string>[];
 };
 
 /** Everything Okaeri knows about one type of device (F5). */
@@ -58,4 +60,18 @@ export function projectDevice(
 		reader.read(reader.find(find)),
 	]);
 	return project(device, Object.fromEntries(values), forecasts);
+}
+
+/** State of the entities that the journal follows, as Home Assistant gives it. */
+export function readJournaled(
+	{ entities, journal }: DeviceDefinition,
+	find: Find,
+): EntityState[] {
+	return journal.flatMap((name) => {
+		const reader = entities[name];
+		const entity = reader?.find(find);
+		if (!entity) return [];
+		const { entityId, value, attributes } = entity;
+		return { entityId, value, attributes: reader?.keep?.(attributes) ?? {} };
+	});
 }

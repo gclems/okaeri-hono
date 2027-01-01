@@ -4,6 +4,7 @@ import {
 	battery,
 	byDomainAndSuffix,
 	durationInMinutes,
+	only,
 	percentage,
 	sensor,
 	sensorState,
@@ -29,7 +30,11 @@ export const renault4 = defineDevice({
 		/** Also tells about the flap. */
 		charge: sensorState("etat_de_charge"),
 		remainingChargingMinutes: durationInMinutes("temps_de_charge_restant"),
-		location: byDomainAndSuffix("device_tracker", "localisation"),
+		location: byDomainAndSuffix(
+			"device_tracker",
+			"localisation",
+			only("latitude", "longitude"),
+		),
 	},
 
 	project: (device, { plug, charge, location, ...values }) => ({
@@ -43,6 +48,17 @@ export const renault4 = defineDevice({
 		isFlapOpen: charge === null ? null : charge === "energy_flap_opened",
 		coordinates: toCoordinates(location),
 	}),
+
+	journal: [
+		"battery",
+		"targetCharge",
+		"range",
+		"mileage",
+		"plug",
+		"charge",
+		"remainingChargingMinutes",
+		"location",
+	],
 });
 
 /** Null unless both are known: 0 would be a place at sea. */

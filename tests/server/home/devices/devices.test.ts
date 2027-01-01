@@ -18,6 +18,7 @@ it("F5: each file is one type of device, and is in the list", async () => {
 	for (const definition of devices) {
 		expect(Object.keys(definition).toSorted()).toEqual([
 			"entities",
+			"journal",
 			"matches",
 			"project",
 		]);

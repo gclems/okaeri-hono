@@ -4,6 +4,8 @@ import { createHomeState } from "./home/home-state.ts";
 import { startHomeAssistant } from "./home-assistant/client.ts";
 import { createApp } from "./http/app.ts";
 import { startServer } from "./http/server.ts";
+import { startJournal } from "./journal/journal.ts";
+import { createJournalStore } from "./journal/journal-store.ts";
 import { log } from "./lib/log.ts";
 import { createMetNorway, roundPlace } from "./sun/met-norway.ts";
 import { startSun } from "./sun/sun.ts";
@@ -31,6 +33,11 @@ const sun = startSun({
 	store: createSunStore(database.queries, roundPlace(config.metNorway.place)),
 	log,
 });
+const journal = startJournal({
+	home,
+	store: createJournalStore(database.queries),
+	log,
+});
 const stopping = new AbortController();
 const app = createApp({
 	version: config.version,
@@ -46,6 +53,7 @@ const app = createApp({
 		// and nothing is sent.
 		send: (command) => homeAssistant.send(command),
 	},
+	journal: { home, journal },
 	hosts: {
 		allowed: config.allowedHosts,
 		onRefused: (host, isLast) => {
@@ -59,7 +67,7 @@ const app = createApp({
 			}
 		},
 	},
-	live: { home, sun, stopping: stopping.signal },
+	live: { home, sun, journal, stopping: stopping.signal },
 	onError: log.error,
 });
 const server = await startServer(app, config.port);
@@ -80,6 +88,8 @@ async function stop(signal: string): Promise<void> {
 	stopWeather();
 	sun.stop();
 	await Promise.all([server.stop(), homeAssistant.stop()]);
+	// Last, so that it saves what was still received.
+	journal.stop();
 	database.close();
 	log.info("Okaeri stopped");
 	// A socket whose other end vanished never finishes closing.

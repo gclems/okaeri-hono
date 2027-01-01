@@ -17,4 +17,6 @@ export const hueSwitch = defineDevice({
 		roomId: device.areaId,
 		battery,
 	}),
+
+	journal: ["battery"],
 });
