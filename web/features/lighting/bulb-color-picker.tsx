@@ -21,6 +21,7 @@ import {
 	shadeAt,
 	toHsb,
 } from "./color.ts";
+import { createDelayedAction } from "./delayed-action.ts";
 
 /** After the last key, so that holding an arrow sends a single command. */
 const KEYBOARD_DELAY_MS = 600;
@@ -130,7 +131,7 @@ function useBulbColor({ id, name, light }: LightBulb, isDisabled: boolean) {
 	const actual = toHsb(light);
 	const [draft, setDraft] = useState<Hsb | null>(null);
 	const [isEditing, setIsEditing] = useState(false);
-	const keyboardTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const [keyboard] = useState(() => createDelayedAction(KEYBOARD_DELAY_MS));
 	const warn = useFailureToast();
 	const { isPending, send } = useCommand({
 		current: `${light.color} ${light.brightness}`,
@@ -140,14 +141,14 @@ function useBulbColor({ id, name, light }: LightBulb, isDisabled: boolean) {
 
 	function edit(change: Partial<Hsb>): Hsb {
 		const next = { ...shown, ...change };
-		clearTimeout(keyboardTimer.current);
+		keyboard.cancel();
 		setIsEditing(true);
 		setDraft(next);
 		return next;
 	}
 
 	function cancel(): void {
-		clearTimeout(keyboardTimer.current);
+		keyboard.cancel();
 		setIsEditing(false);
 	}
 
@@ -172,12 +173,11 @@ function useBulbColor({ id, name, light }: LightBulb, isDisabled: boolean) {
 		commit: (change: Partial<Hsb>) => commitDraft({ ...shown, ...change }),
 		editWithKeyboard(change: Partial<Hsb>): void {
 			const next = edit(change);
-			keyboardTimer.current = setTimeout(
-				() => commitLatest.current(next),
-				KEYBOARD_DELAY_MS,
-			);
+			keyboard.schedule(() => commitLatest.current(next));
 		},
-		commitNow: () => isEditing && commitDraft(shown),
+		// Pressing the wheel takes the focus from a slider: nothing is left to send
+		// then, and only releasing the pointer commits.
+		commitNow: keyboard.flush,
 	};
 }
 

@@ -34,6 +34,7 @@ services:
       HOME_ASSISTANT_URL: homeassistant.example:8123 # sans ws:// ni chemin
       HOME_ASSISTANT_SCHEME: wss # ou ws
       HOME_ASSISTANT_TOKEN: ${HOME_ASSISTANT_TOKEN} # dans le .env voisin
+      # OKAERI_ALLOWED_HOSTS: okaeri.example.org # seulement pour un nom public
     # networks: [reseau-de-home-assistant] # si son adresse est un nom Docker
     volumes:
       - okaeri-hono-data:/data
@@ -43,6 +44,8 @@ volumes:
 ```
 
 Si l'adresse de Home Assistant est un nom Docker, le service doit partager son réseau : ajouter la ligne `networks:`, et déclarer ce réseau au premier niveau du fichier, avec `external: true` s'il vient d'ailleurs. Les variables peuvent aussi venir d'un fichier, avec `env_file`.
+
+Okaeri répond à une adresse IP, à `localhost`, à un nom sans point, et aux noms en `.ts.net`, `.local`, `.lan`, `.home.arpa` ou `.internal`. Tout autre nom reçoit une erreur `421`. Pour en autoriser un, l'ajouter à `OKAERI_ALLOWED_HOSTS`, sans `https://` ni port ; les noms se séparent par des virgules.
 
 `/healthz` indique si Home Assistant est connecté, et le nombre de pièces, d'appareils et d'entités chargés.
 

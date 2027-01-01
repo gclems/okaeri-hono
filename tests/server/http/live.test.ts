@@ -15,6 +15,7 @@ let stopping: AbortController;
 let server: RunningServer | undefined;
 let readers: LiveReader[];
 const onError = vi.fn();
+const headers = { Host: "localhost" };
 
 /** Follows how many streams still listen to the home. */
 function countListeners() {
@@ -63,6 +64,7 @@ function createLiveApp(overrides: Partial<LiveOptions> = {}) {
 		commands: { home, send: async () => "accepted" },
 		live: { home, stopping: stopping.signal, ...overrides },
 		onError,
+		hosts: { allowed: [], onRefused: () => {} },
 	});
 }
 
@@ -78,7 +80,7 @@ async function open(port: number): Promise<LiveReader> {
 }
 
 it("sends a full snapshot, then changes, in order and without a gap", async () => {
-	const response = await createLiveApp().request("/api/live");
+	const response = await createLiveApp().request("/api/live", { headers });
 	// Before anything is read: the changes must wait behind the snapshot.
 	home.setState(stateOf("light.b", "on"));
 	home.setDevices([hueDevice("b")]);
@@ -191,9 +193,9 @@ it("F13: open streams do not delay the stop", async () => {
 it("opens nothing for a HEAD request, nor while stopping", async () => {
 	const { home: counted, count } = countListeners();
 	const app = createLiveApp({ home: counted });
-	const head = await app.request("/api/live", { method: "HEAD" });
+	const head = await app.request("/api/live", { method: "HEAD", headers });
 	expect(head.status).toBe(200);
 	stopping.abort();
-	expect((await app.request("/api/live")).status).toBe(503);
+	expect((await app.request("/api/live", { headers })).status).toBe(503);
 	expect(count()).toBe(0);
 });

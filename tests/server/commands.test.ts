@@ -16,6 +16,8 @@ import {
 	TOKEN,
 } from "./home-assistant/fake-home-assistant.ts";
 
+const HOST = "okaeri.example.ts.net";
+
 let fake: FakeHomeAssistant;
 let client: HomeAssistant | undefined;
 let stopping: AbortController;
@@ -101,6 +103,7 @@ async function start(overrides: Partial<Timings> = {}) {
 		commands: { home, send: homeAssistant.send },
 		live: { home, stopping: stopping.signal },
 		onError: log.error,
+		hosts: { allowed: [], onRefused: () => {} },
 	});
 	const connected = () =>
 		vi.waitFor(() => expect(home.isConnected()).toBe(true));
@@ -114,7 +117,7 @@ async function start(overrides: Partial<Timings> = {}) {
 		async post(path: string, body: unknown = {}) {
 			const response = await app.request(path, {
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+				headers: { Host: HOST, "Content-Type": "application/json" },
 				body: JSON.stringify(body),
 			});
 			const text = await response.text();
@@ -417,8 +420,6 @@ it("tells rooms that were given up from the one that did not answer", async () =
 	expect(fake.serviceCalls).toHaveLength(1);
 });
 
-const HOST = "okaeri.example.ts.net";
-
 it.each([
 	["no type at all", {}, 403],
 	["plain text", { "Content-Type": "text/plain" }, 403],
@@ -541,7 +542,7 @@ it("F9: no request to any route can open the door", async () => {
 	const attack = async (method: string, path: string, body?: string) => {
 		const response = await app.request(path, {
 			method,
-			headers: { "Content-Type": "application/json" },
+			headers: { Host: HOST, "Content-Type": "application/json" },
 			body,
 		});
 		await response.body?.cancel();

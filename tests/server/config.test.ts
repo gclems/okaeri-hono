@@ -14,6 +14,7 @@ it("uses defaults for local development", () => {
 		},
 		port: 3000,
 		databasePath: "data/okaeri.sqlite",
+		allowedHosts: [],
 		version: "dev",
 	});
 });
@@ -24,6 +25,24 @@ it("names every invalid variable at once", () => {
 	expect(read).toThrow(/DATABASE_PATH/);
 	expect(read).toThrow(/HOME_ASSISTANT_URL/);
 	expect(read).toThrow(/HOME_ASSISTANT_TOKEN/);
+});
+
+it("reads the names that screens may use", () => {
+	const read = (OKAERI_ALLOWED_HOSTS: string) =>
+		readConfig({ ...required, OKAERI_ALLOWED_HOSTS }).allowedHosts;
+	expect(read("")).toEqual([]);
+	expect(read(" Okaeri.Example.org., home.example.org,")).toEqual([
+		"okaeri.example.org",
+		"home.example.org",
+	]);
+	for (const list of [
+		"https://a.example",
+		"a.example:80",
+		"*.example",
+		"a b",
+	]) {
+		expect(() => read(list)).toThrow(/OKAERI_ALLOWED_HOSTS/);
+	}
 });
 
 it.each(["192.168.1.10", "home.example.org", "[::1]:8123"])(

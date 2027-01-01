@@ -1,29 +1,12 @@
 import type { CommandError, CommandFailure } from "#shared/api.ts";
 import type { LightBulb, Room } from "#shared/devices.ts";
-import type { HomeStore } from "../../live/home-store.ts";
+import { selectDevicesIn, selectRoomsWith } from "../../live/select-devices.ts";
 import { describeFailure } from "../../live/send-command.ts";
 
-type Home = Pick<HomeStore, "rooms" | "devices">;
+export const selectLitRooms = selectRoomsWith("light_bulb");
 
-const byName = (a: { name: string }, b: { name: string }) =>
-	a.name.localeCompare(b.name, "fr", { numeric: true });
-
-const bulbsOf = ({ devices }: Home): LightBulb[] =>
-	[...devices.values()].filter((device) => device.type === "light_bulb");
-
-/** Rooms with at least one bulb. Compare shallowly to render only on change. */
-export function selectLitRooms(home: Home): Room[] {
-	const roomIds = new Set(bulbsOf(home).map(({ roomId }) => roomId));
-	return home.rooms.filter(({ id }) => roomIds.has(id)).toSorted(byName);
-}
-
-/** Bulbs of one room. Compare shallowly to render only on change. */
-export const selectBulbs =
-	(roomId: string) =>
-	(home: Home): LightBulb[] =>
-		bulbsOf(home)
-			.filter((bulb) => bulb.roomId === roomId)
-			.toSorted(byName);
+export const selectBulbs = (roomId: string) =>
+	selectDevicesIn("light_bulb", roomId);
 
 /** Null when no bulb is known to be on, and at least one is unknown (C8). */
 export function countOn(bulbs: LightBulb[]): number | null {

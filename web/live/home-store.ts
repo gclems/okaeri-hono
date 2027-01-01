@@ -21,6 +21,12 @@ export const selectCanCommand = ({
 }: HomeStore): boolean =>
 	link === "open" && isLoaded && isHomeAssistantConnected;
 
+/** The whole home is known: a device that is not there does not exist. */
+export const selectIsHomeKnown = ({
+	isLoaded,
+	isHomeAssistantConnected,
+}: HomeStore): boolean => isLoaded && isHomeAssistantConnected;
+
 /** What a message changes. Everything else keeps its identity. */
 export function applyMessage(
 	state: HomeStore,

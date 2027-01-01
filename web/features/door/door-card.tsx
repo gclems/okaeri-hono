@@ -9,10 +9,11 @@ import {
 	type LockStatus,
 } from "#shared/devices.ts";
 import {
-	type HomeStore,
 	selectCanCommand,
+	selectIsHomeKnown,
 	useHomeStore,
 } from "../../live/home-store.ts";
+import { selectDevices } from "../../live/select-devices.ts";
 import { sendCommand } from "../../live/send-command.ts";
 import {
 	afterAnswer,
@@ -43,14 +44,11 @@ const displays: Record<
 	unknown: { label: "État inconnu", image: unknown },
 };
 
-const selectDoors = ({ devices }: HomeStore): DoorLock[] =>
-	[...devices.values()].filter((device) => device.type === "door_lock");
+const selectDoors = selectDevices("door_lock");
 
 export function DoorCard({ className }: { className?: string }) {
 	const doors = useHomeStore(useShallow(selectDoors));
-	const isReady = useHomeStore(
-		(state) => state.isLoaded && state.isHomeAssistantConnected,
-	);
+	const isHomeKnown = useHomeStore(selectIsHomeKnown);
 	return (
 		<Card className={className}>
 			<Card.Header
@@ -63,7 +61,7 @@ export function DoorCard({ className }: { className?: string }) {
 			/>
 			<Card.Body>
 				{doors.length === 0 ? (
-					<p>{isReady ? "Aucune serrure." : "En attente de la serrure…"}</p>
+					<p>{isHomeKnown ? "Aucune serrure." : "En attente de la serrure…"}</p>
 				) : (
 					<ul className="space-y-4">
 						{doors.map((item) => (

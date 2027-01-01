@@ -50,16 +50,22 @@ Seul `main.ts` relie les modules, par de simples paramètres de fonction. Pas de
 
 ## Un appareil, un fichier
 
-`defineDevice` réunit la reconnaissance, l'affichage et le journal (F5). L'exemple montre la forme :
+`defineDevice` réunit la reconnaissance, les entités lues, l'affichage et le journal (F5). Les entités sont nommées en tête du fichier, et `project` reçoit leurs valeurs sous ces noms. L'exemple montre la forme :
 
 ```ts
 export const aqaraDoorLock = defineDevice({
 	matches: (device) =>
 		device.manufacturer === "Aqara" && device.model === "Aqara Smart Lock U200",
 
+	// What is read: each name stands for one entity
+	entities: {
+		lock: byDomain("lock"),
+		mode: select("mode_de_fonctionnement"),
+		battery: battery(),
+	},
+
 	// What the screens see
-	project: (device, find): DoorLock | null => {
-		const lock = find.byDomain("lock");
+	project: (device, { lock, mode, battery }) => {
 		if (!lock) return null;
 		return {
 			type: "door_lock",
@@ -71,27 +77,21 @@ export const aqaraDoorLock = defineDevice({
 				status: toLockStatus(lock.value),
 				changedBy: lock.attributes.changed_by ?? null,
 			},
-			isRemotelyControllable:
-				find.bySuffix("select", "mode_de_fonctionnement")?.value !==
-				"no_remote_lock_unlock",
-			battery: find.battery(),
+			isRemotelyControllable: mode !== "no_remote_lock_unlock",
+			battery,
 		};
 	},
 
-	// What the journal keeps
-	journal: [
-		{ domain: "lock", attributes: ["changed_by"] },
-		{ domain: "binary_sensor", suffix: "actionneur" },
-		{ domain: "binary_sensor", suffix: "batterie" },
-		{ domain: "select", suffix: "mode_de_fonctionnement" },
-		{ domain: "sensor", suffix: "batterie" },
-	],
+	// What the journal keeps (step 7)
+	journal: ["lock", "mode", "battery"],
 });
 ```
 
+- Les lecteurs partagés (`byDomain`, `select`, `battery`…) sont dans `devices/readers.ts`. Chacun trouve une entité et dit quoi en garder.
+- Un nom désigne une seule entité : le journal s'en sert pour dire ce qu'il garde. À l'étape 7, celui de la serrure gardera aussi `changed_by`, `binary_sensor…actionneur` et `binary_sensor…batterie`, comme Laravel (C4).
 - La recherche par suffixe gère le cas où Home Assistant ajoute `_2` à toutes les entités d'un appareil.
 - Une valeur `unavailable` ou `unknown` devient `null` (C8).
-- Une erreur dans `project` est signalée dans les logs et l'appareil est omis (C6).
+- Une erreur dans la lecture ou dans `project` est signalée dans les logs et l'appareil est omis (C6).
 - La météo reçoit en plus ses prévisions, fournies à `home` par `weather` (C5).
 
 ## Un état change
@@ -162,6 +162,8 @@ Les scripts `synchronized_lights_toggle` passent par une file (C2) :
 Si Home Assistant ne répond plus du tout, la connexion est coupée avec ce qui n'est pas encore parti (F10). Une connexion `wss` est seulement fermée : Node ne permet pas plus.
 
 La protection CSRF couvre tout `/api` (C1). Chaque commande exige en plus du JSON, même vide : un autre site ne peut pas en envoyer sans autorisation. Aucune route ne déverrouille (F9).
+
+Cette protection compare la page et l'API, qui ont la même adresse. Elle ne suffit donc pas contre un site qui ferait pointer son propre nom vers le Raspberry Pi (« DNS rebinding »). Toutes les routes vérifient en plus l'en-tête `Host` : adresse IP, nom sans point, suffixe privé (`.ts.net`, `.local`, `.lan`, `.home.arpa`, `.internal`) ou nom listé dans `OKAERI_ALLOWED_HOSTS`. Le reste reçoit `421`, et chaque nom refusé est écrit une fois dans les logs. `X-Forwarded-Host` est ignoré.
 
 ## Données
 

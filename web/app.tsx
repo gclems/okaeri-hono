@@ -1,6 +1,11 @@
 import { ShantyRoot } from "shanty-ui";
+import { AirConditioningCard } from "./features/air-conditioning/air-conditioning-card.tsx";
+import { BatteriesCard } from "./features/batteries/batteries-card.tsx";
+import { CarCards } from "./features/car/car-card.tsx";
+import { ComfortCard } from "./features/comfort/comfort-card.tsx";
 import { ConnectionStatus } from "./features/connection/connection-status.tsx";
 import { DoorCard } from "./features/door/door-card.tsx";
+import { EnergyCard } from "./features/energy/energy-card.tsx";
 import { LightingCard } from "./features/lighting/lighting-card.tsx";
 
 export function App() {
@@ -9,9 +14,19 @@ export function App() {
 			<main className="min-h-dvh p-2 md:p-4">
 				<h1 className="sr-only">Okaeri</h1>
 				<ConnectionStatus />
-				<div className="grid grid-cols-1 content-start gap-4 md:grid-cols-2 lg:grid-cols-3">
-					<LightingCard />
-					<DoorCard />
+				<div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+					<div className="grid min-w-0 flex-1 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
+						<ComfortCard className="min-w-0" />
+						<LightingCard className="min-w-0 md:order-3 md:col-span-2 lg:order-0 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1" />
+						<CarCards className="min-w-0 md:order-2 md:col-span-2" />
+						<AirConditioningCard className="min-w-0 md:order-1" />
+					</div>
+					{/* On two columns, a card left alone takes the whole line. */}
+					<div className="grid grid-cols-1 gap-4 *:min-w-0 md:grid-cols-2 md:*:last:odd:col-span-2 lg:w-72 lg:shrink-0 lg:grid-cols-1 lg:*:last:odd:col-span-1">
+						<DoorCard />
+						<BatteriesCard />
+						<EnergyCard />
+					</div>
 				</div>
 			</main>
 		</ShantyRoot>

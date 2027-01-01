@@ -32,12 +32,16 @@ function app(checkDatabase = () => {}, onError = vi.fn()) {
 		commands: { home: createHomeState(), send: async () => "accepted" },
 		live: { home: createHomeState(), stopping: new AbortController().signal },
 		onError,
+		hosts: { allowed: [], onRefused: () => {} },
 	});
 }
 
+const get = (path: string, from = app()) =>
+	from.request(path, { headers: { Host: "localhost" } });
+
 describe("/healthz", () => {
 	it("stays healthy, and says so, while Home Assistant is down", async () => {
-		const response = await app().request("/healthz");
+		const response = await get("/healthz");
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			status: "ok",
@@ -52,7 +56,7 @@ describe("/healthz", () => {
 		const broken = () => {
 			throw new Error("disk failure");
 		};
-		const response = await app(broken, onError).request("/healthz");
+		const response = await get("/healthz", app(broken, onError));
 		expect(response.status).toBe(503);
 		expect(await response.text()).not.toContain("disk failure");
 		expect(onError).toHaveBeenCalledOnce();
@@ -63,7 +67,7 @@ describe("front end", () => {
 	it.each(["/", "/settings/home-architect"])(
 		"serves the page on %s without caching it",
 		async (path) => {
-			const response = await app().request(path);
+			const response = await get(path);
 			expect(response.status).toBe(200);
 			expect(await response.text()).toContain("Okaeri");
 			expect(response.headers.get("Cache-Control")).toBe("no-cache");
@@ -71,17 +75,17 @@ describe("front end", () => {
 	);
 
 	it("caches compiled assets for good", async () => {
-		const response = await app().request("/assets/app-123.js");
+		const response = await get("/assets/app-123.js");
 		expect(response.headers.get("Content-Type")).toContain("javascript");
 		expect(response.headers.get("Cache-Control")).toContain("immutable");
 	});
 
 	it("answers 404 for a missing asset or API route", async () => {
-		const asset = await app().request("/assets/old-999.js");
+		const asset = await get("/assets/old-999.js");
 		expect(asset.status).toBe(404);
 		expect(asset.headers.get("Cache-Control") ?? "").not.toContain("immutable");
 
-		const api = await app().request("/api/unknown");
+		const api = await get("/api/unknown");
 		expect(api.status).toBe(404);
 		expect(await api.json()).toEqual({ error: "not_found" });
 	});

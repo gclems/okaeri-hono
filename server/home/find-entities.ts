@@ -35,7 +35,6 @@ export function findEntities(
 		byDomain: (domain) =>
 			describe(entities.find(({ id }) => id.startsWith(`${domain}.`))),
 		bySuffix,
-		battery: () => toPercentage(bySuffix("sensor", "batterie")?.value),
 	};
 }
 
@@ -60,10 +59,4 @@ function commonParts(localIds: string[]): {
 	const number = /_\d+$/.exec(first)?.[0] ?? "";
 	const isShared = others.every((id) => id.endsWith(number));
 	return { prefix, duplicate: isShared ? number : "" };
-}
-
-function toPercentage(value: string | null | undefined): number | null {
-	// An empty text would count as 0.
-	const number = value?.trim() ? Number(value) : Number.NaN;
-	return number >= 0 && number <= 100 ? number : null;
 }
