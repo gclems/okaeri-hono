@@ -103,6 +103,59 @@ it("loads the home, and logs the counts once", async () => {
 	);
 });
 
+it("is connected once everything is loaded, at each connection", async () => {
+	const { home, loaded } = connect();
+	await loaded();
+	await fake.stop();
+	await vi.waitFor(() => expect(home.isConnected()).toBe(false));
+
+	let answerLate = () => {};
+	fake.onCommand = (type, answer) => {
+		if (type !== "get_states") return true;
+		answerLate = () => answer(fake.home.states);
+		return false;
+	};
+	fake.home.states = [state("light.lampe", "off")];
+	await fake.start();
+	await vi.waitFor(() => expect(count("get_states")).toBe(2));
+	const received = vi.fn();
+	home.subscribe(received);
+	// The old state is still there, and must not be taken for the current one.
+	expect(home.state("light.lampe")?.value).toBe("on");
+	expect(home.isConnected()).toBe(false);
+	answerLate();
+	await loaded(2);
+	expect(home.isConnected()).toBe(true);
+	expect(received).toHaveBeenLastCalledWith({
+		type: "home-assistant.status",
+		connected: true,
+	});
+});
+
+it("never shows the old state when a newer change came first", async () => {
+	fake.home.devices = [
+		{ id: "d1", name: "Lampe", manufacturer: "Philips", area_id: "salon" },
+	];
+	const { home, loaded } = connect();
+	await loaded();
+	const values: unknown[] = [];
+	home.subscribe((change) => {
+		if (change.type !== "device.updated") return;
+		values.push(change.device.light.isOn);
+	});
+	fake.onCommand = (type, answer) => {
+		if (type !== "get_states") return true;
+		const stale = fake.home.states;
+		fake.change("light.lampe", "off");
+		answer(stale);
+		return false;
+	};
+	await fake.stop();
+	await fake.start();
+	await loaded(2);
+	expect(values).toEqual([false]);
+});
+
 it("follows state changes, input helpers and removals", async () => {
 	const { home, loaded } = connect();
 	await loaded();

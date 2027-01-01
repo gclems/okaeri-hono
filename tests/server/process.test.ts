@@ -10,6 +10,7 @@ import {
 	FakeHomeAssistant,
 	TOKEN,
 } from "./home-assistant/fake-home-assistant.ts";
+import { LiveReader } from "./http/live-reader.ts";
 
 const root = join(import.meta.dirname, "../..");
 let folder: string;
@@ -59,7 +60,7 @@ async function readHealth(port: number): Promise<Health> {
 	return (await response.json()) as Health;
 }
 
-it("starts, creates its database, and stops cleanly without Home Assistant", async () => {
+it("F13: serves screens without Home Assistant, and stops at once", async () => {
 	const port = await freePort();
 	const { child, output, exit } = start({ PORT: String(port) });
 	try {
@@ -73,10 +74,23 @@ it("starts, creates its database, and stops cleanly without Home Assistant", asy
 			entities: null,
 		});
 		expect(existsSync(join(folder, "data/okaeri.sqlite"))).toBe(true);
+		const screen = await LiveReader.open(`http://localhost:${port}/api/live`);
+		await expect
+			.poll(() => screen.messages)
+			.toEqual([
+				{
+					type: "snapshot",
+					buildId: "dev",
+					home: { connected: false, rooms: [], devices: [] },
+				},
+			]);
 	} finally {
 		child.kill("SIGTERM");
 	}
+	const startedAt = performance.now();
 	expect(await exit).toEqual([0, null]);
+	// Well before the server cuts what is left by force.
+	expect(performance.now() - startedAt).toBeLessThan(2_000);
 	expect(output.text).toContain("Okaeri stopped");
 }, 10_000);
 

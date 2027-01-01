@@ -8,6 +8,9 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
+# The page carries its version, to reload when the server runs another one. Last,
+# so that a new version does not install the dependencies again.
+ARG OKAERI_VERSION=dev
 RUN npm run build
 
 FROM --platform=$BUILDPLATFORM node:26.15.1-trixie-slim AS dependencies

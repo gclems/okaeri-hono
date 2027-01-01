@@ -1,0 +1,198 @@
+import { once } from "node:events";
+import { connect } from "node:net";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createApp } from "../../../server/http/app.ts";
+import type { LiveOptions } from "../../../server/http/live.ts";
+import {
+	type RunningServer,
+	startServer,
+} from "../../../server/http/server.ts";
+import { createHome, hueDevice, stateOf } from "../home/create-home.ts";
+import { LiveReader } from "./live-reader.ts";
+
+let home: ReturnType<typeof createHome>;
+let stopping: AbortController;
+let server: RunningServer | undefined;
+let readers: LiveReader[];
+const onError = vi.fn();
+
+/** Follows how many streams still listen to the home. */
+function countListeners() {
+	const active = new Set<object>();
+	return {
+		home: {
+			snapshot: home.snapshot,
+			subscribe: (listener: Parameters<typeof home.subscribe>[0]) => {
+				const stop = home.subscribe(listener);
+				active.add(listener);
+				return () => {
+					active.delete(listener);
+					stop();
+				};
+			},
+		},
+		count: () => active.size,
+	};
+}
+
+beforeEach(() => {
+	home = createHome();
+	stopping = new AbortController();
+	readers = [];
+	onError.mockClear();
+});
+
+afterEach(async () => {
+	for (const reader of readers) reader.close();
+	stopping.abort();
+	await server?.stop();
+	server = undefined;
+});
+
+function createLiveApp(overrides: Partial<LiveOptions> = {}) {
+	return createApp({
+		version: "build-1",
+		webRoot: import.meta.dirname,
+		checkDatabase: () => {},
+		homeAssistantHealth: () => ({
+			connected: true,
+			rooms: null,
+			devices: null,
+			entities: null,
+		}),
+		live: { home, stopping: stopping.signal, ...overrides },
+		onError,
+	});
+}
+
+async function listen(overrides?: Partial<LiveOptions>) {
+	server = await startServer(createLiveApp(overrides), 0);
+	return server.port;
+}
+
+async function open(port: number): Promise<LiveReader> {
+	const reader = await LiveReader.open(`http://127.0.0.1:${port}/api/live`);
+	readers.push(reader);
+	return reader;
+}
+
+it("sends a full snapshot, then changes, in order and without a gap", async () => {
+	const response = await createLiveApp().request("/api/live");
+	// Before anything is read: the changes must wait behind the snapshot.
+	home.setState(stateOf("light.b", "on"));
+	home.setDevices([hueDevice("b")]);
+	home.setConnected(false);
+	const reader = new LiveReader(response);
+	await vi.waitFor(() => expect(reader.messages).toHaveLength(4));
+	expect(reader.messages).toMatchObject([
+		{
+			type: "snapshot",
+			buildId: "build-1",
+			home: {
+				connected: true,
+				rooms: [{ id: "salon", name: "Salon" }],
+				devices: [
+					{ id: "a", light: { isOn: true } },
+					{ id: "b", light: { isOn: false } },
+				],
+			},
+		},
+		{ type: "device.updated", device: { id: "b", light: { isOn: true } } },
+		{ type: "device.removed", deviceId: "a" },
+		{ type: "home-assistant.status", connected: false },
+	]);
+	stopping.abort();
+});
+
+it("crosses proxies, and proves it is alive", async () => {
+	const reader = await open(await listen({ heartbeatMs: 10 }));
+	const { headers } = reader.response;
+	expect(headers.get("Content-Type")).toContain("text/event-stream");
+	expect(headers.get("Cache-Control")).toBe("no-store, no-transform");
+	expect(headers.get("X-Accel-Buffering")).toBe("no");
+	await vi.waitFor(() => expect(reader.heartbeats).toBeGreaterThan(1));
+});
+
+it("tells two screens about the same change, and forgets one that leaves", async () => {
+	const { home: counted, count } = countListeners();
+	const port = await listen({ home: counted });
+	const [first, second] = [await open(port), await open(port)];
+	home.setState(stateOf("light.b", "on"));
+	await vi.waitFor(() => {
+		expect(first.messages).toHaveLength(2);
+		expect(second.messages).toEqual(first.messages);
+	});
+	first.close();
+	await vi.waitFor(() => expect(count()).toBe(1));
+	home.setState(stateOf("light.b", "off"));
+	await vi.waitFor(() => expect(second.messages).toHaveLength(3));
+});
+
+it("F4: a screen that comes back starts from the current state", async () => {
+	const port = await listen();
+	const before = await open(port);
+	await vi.waitFor(() => expect(before.messages).toHaveLength(1));
+	before.close();
+	home.setState(stateOf("light.b", "on"));
+	home.setDevices([hueDevice("b")]);
+	const after = await open(port);
+	await vi.waitFor(() => expect(after.messages).toHaveLength(1));
+	expect(after.messages).toMatchObject([
+		{
+			type: "snapshot",
+			home: { devices: [{ id: "b", light: { isOn: true } }] },
+		},
+	]);
+});
+
+it("cuts a screen that no longer reads, and only that one", async () => {
+	const { home: counted, count } = countListeners();
+	const port = await listen({ home: counted, maxPendingBytes: 50_000 });
+	const healthy = await open(port);
+	const frozen = connect(port, "127.0.0.1");
+	frozen.on("error", () => {});
+	frozen.write("GET /api/live HTTP/1.1\r\nHost: okaeri\r\n\r\n");
+	await once(frozen, "readable");
+	expect(count()).toBe(2);
+
+	// System buffers fill up first, so this takes some megabytes.
+	const closed = once(frozen, "close");
+	let sent = 0;
+	while (count() === 2 && sent < 2_000) {
+		const name = `${sent}`.padEnd(20_000, "x");
+		home.setDevices([hueDevice("a", { name }), hueDevice("b")]);
+		sent += 1;
+		await vi.waitFor(() => expect(healthy.messages).toHaveLength(sent + 1), {
+			interval: 1,
+		});
+	}
+	expect(count()).toBe(1);
+	expect(healthy.hasEnded).toBe(false);
+	expect(onError).toHaveBeenCalledOnce();
+	frozen.resume();
+	await closed;
+}, 15_000);
+
+it("F13: open streams do not delay the stop", async () => {
+	const { home: counted, count } = countListeners();
+	const port = await listen({ home: counted });
+	const reader = await open(port);
+	const startedAt = performance.now();
+	stopping.abort();
+	await server?.stop();
+	server = undefined;
+	expect(performance.now() - startedAt).toBeLessThan(500);
+	await vi.waitFor(() => expect(reader.hasEnded).toBe(true));
+	expect(count()).toBe(0);
+	expect(onError).not.toHaveBeenCalled();
+});
+
+it("opens nothing for a HEAD request, nor while stopping", async () => {
+	const { home: counted, count } = countListeners();
+	const app = createLiveApp({ home: counted });
+	const head = await app.request("/api/live", { method: "HEAD" });
+	expect(head.status).toBe(200);
+	stopping.abort();
+	expect((await app.request("/api/live")).status).toBe(503);
+	expect(count()).toBe(0);
+});

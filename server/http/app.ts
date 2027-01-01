@@ -1,6 +1,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import type { Health } from "#shared/api.ts";
+import { api, type Health } from "#shared/api.ts";
+import { createLiveHandler, type LiveOptions } from "./live.ts";
 
 export type AppOptions = {
 	version: string;
@@ -8,6 +9,7 @@ export type AppOptions = {
 	webRoot: string;
 	checkDatabase: () => void;
 	homeAssistantHealth: () => Health["homeAssistant"];
+	live: Omit<LiveOptions, "buildId" | "onError">;
 	onError: (message: string, error: unknown) => void;
 };
 
@@ -35,6 +37,11 @@ export function createApp(options: AppOptions): Hono {
 			);
 		}
 	});
+
+	app.get(
+		api.live.path,
+		createLiveHandler({ ...options.live, buildId: version, onError }),
+	);
 
 	// An unknown API call must never fall back to the page.
 	app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));

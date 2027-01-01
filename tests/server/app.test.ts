@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createHomeState } from "../../server/home/home-state.ts";
 import { createApp } from "../../server/http/app.ts";
 
 let webRoot: string;
@@ -28,6 +29,7 @@ function app(checkDatabase = () => {}, onError = vi.fn()) {
 		webRoot,
 		checkDatabase,
 		homeAssistantHealth: () => homeAssistant,
+		live: { home: createHomeState(), stopping: new AbortController().signal },
 		onError,
 	});
 }
