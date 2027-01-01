@@ -120,7 +120,7 @@ export const car = z.object({
 	isCharging: z.boolean().nullable(),
 	isFlapOpen: z.boolean().nullable(),
 	remainingChargingMinutes: z.number().nullable(),
-	/** Sensitive: never logged, and only shown on the map of the car. */
+	/** Sensitive: never logged, and only used by the map of the car. */
 	coordinates: z
 		.object({
 			latitude: z.number().min(-90).max(90),

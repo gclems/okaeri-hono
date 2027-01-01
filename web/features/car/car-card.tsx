@@ -14,6 +14,7 @@ import { formatNumber } from "../../ui/format.ts";
 import { Measure } from "../../ui/measure.tsx";
 import { Unknown } from "../../ui/unknown.tsx";
 import { type ChargeLevel, describeCharge, levelOf } from "./car.ts";
+import { CarMap } from "./car-map.tsx";
 import renault4 from "./renault-4.webp";
 
 const selectCars = selectDevices("car");
@@ -46,9 +47,14 @@ export function CarCards({ className }: { className?: string }) {
 					</>
 				}
 			/>
-			{/* The map will take its place here, beside the details. */}
-			<Card.Body className="flex flex-col gap-3 @lg:flex-row">
+			<Card.Body className="flex flex-col gap-3 @lg:flex-row-reverse">
 				<CarDetails car={car} />
+				{car.coordinates && (
+					<CarMap
+						coordinates={car.coordinates}
+						isCharging={car.isCharging === true}
+					/>
+				)}
 			</Card.Body>
 		</Card>
 	));
@@ -58,7 +64,7 @@ function CarDetails({ car }: { car: Car }) {
 	const { plug, charge, remaining } = describeCharge(car);
 	const plugIcon = car.isCharging ? ElectricPlugsIcon : Plug01Icon;
 	return (
-		<div className="flex-1 text-sm">
+		<div className="min-w-0 text-sm @lg:flex-1">
 			<Battery car={car} />
 			<div className="mt-4 flex flex-wrap items-center justify-between gap-x-3">
 				<p className="flex items-center gap-x-1.5 font-semibold">

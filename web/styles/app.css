@@ -112,6 +112,21 @@ body {
 	@apply border-3 border-primary;
 }
 
+/* The tiles only exist in light colors. */
+[data-theme="night"] .leaflet-tile-pane {
+	filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+}
+
+[data-theme] .leaflet-container {
+	@apply bg-background font-sans;
+
+	.leaflet-bar a,
+	.leaflet-control-attribution,
+	.leaflet-control-attribution a {
+		@apply bg-background text-foreground;
+	}
+}
+
 /* A glint that crosses the charged part of a battery. */
 @keyframes charging {
 	0% {
