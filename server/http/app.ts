@@ -1,0 +1,50 @@
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono } from "hono";
+import type { Health } from "#shared/api.ts";
+
+export type AppOptions = {
+	version: string;
+	/** Folder of the compiled front end. */
+	webRoot: string;
+	checkDatabase: () => void;
+	onError: (message: string, error: unknown) => void;
+};
+
+export function createApp(options: AppOptions): Hono {
+	const { version, webRoot, checkDatabase, onError } = options;
+	const app = new Hono();
+
+	app.onError((error, c) => {
+		onError("Request failed", error);
+		return c.json({ error: "internal_error" }, 500);
+	});
+
+	app.get("/healthz", (c) => {
+		c.header("Cache-Control", "no-store");
+		try {
+			checkDatabase();
+			return c.json<Health>({ status: "ok", version, database: true });
+		} catch (error) {
+			onError("Database check failed", error);
+			return c.json<Health>({ status: "error", version, database: false }, 503);
+		}
+	});
+
+	// An unknown API call must never fall back to the page.
+	app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+
+	app.use("*", async (c, next) => {
+		await next();
+		// Compiled assets carry a hash in their name, so they never change.
+		const isAsset = c.req.path.startsWith("/assets/") && c.res.ok;
+		c.header(
+			"Cache-Control",
+			isAsset ? "public, max-age=31536000, immutable" : "no-cache",
+		);
+	});
+	app.use("*", serveStatic({ root: webRoot }));
+	app.get("/assets/*", (c) => c.notFound());
+	app.get("*", serveStatic({ root: webRoot, path: "index.html" }));
+
+	return app;
+}

@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "shanty-ui/css/shanty-ui.css";
+@import "shanty-ui/css/themes/default.css";
+
+@source "../**/*.tsx";
+@source "../../node_modules/shanty-ui/dist";
+
+body {
+	@apply bg-background font-sans text-foreground;
+}
