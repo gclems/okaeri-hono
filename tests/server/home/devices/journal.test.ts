@@ -208,7 +208,8 @@ it("C6: what fails for the journal is said once, and stays on screen", () => {
 	});
 	const { home, heard } = listen(samples.dimmer, {
 		definitions: [fragile],
-		onDeviceError, onJournalError,
+		onDeviceError,
+		onJournalError,
 	});
 	home.setState(stateOf("sensor.variateur_batterie", "17"));
 	expect(heard).toEqual([]);
