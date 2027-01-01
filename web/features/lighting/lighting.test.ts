@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 import { shallow } from "zustand/shallow";
 import type { LightBulb } from "#shared/devices.ts";
 import {
-	countOn,
 	describeBulb,
 	describeTurnOffFailure,
 	isRoomOn,
@@ -64,15 +63,6 @@ it("renders only the room whose bulb changes", () => {
 	expect(isSame(selectLitRooms)).toBe(true);
 	expect(isSame(selectBulbs("salon"))).toBe(true);
 	expect(isSame(selectBulbs("entree"))).toBe(false);
-});
-
-it("C8: does not take an unknown bulb for one that is off", () => {
-	const on = bulb("1", "salon", true);
-	const off = bulb("2", "salon", false);
-	const unknown = bulb("3", "salon", null);
-	expect(countOn([on, off, unknown])).toBe(1);
-	expect(countOn([off, off])).toBe(0);
-	expect(countOn([off, unknown])).toBeNull();
 });
 
 it.each([

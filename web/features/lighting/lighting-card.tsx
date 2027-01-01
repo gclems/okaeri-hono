@@ -10,7 +10,6 @@ import { useCommand } from "../../live/use-command.ts";
 import { useFailureToast } from "../../live/use-failure-toast.ts";
 import lightBulb from "./light-bulb.webp";
 import {
-	countOn,
 	describeBulb,
 	describeTurnOffFailure,
 	isRoomOn,
@@ -95,19 +94,14 @@ const RoomLights = memo(function RoomLights({ room }: { room: Room }) {
 				onClick={() => setIsOpen(true)}
 			>
 				<span className="block truncate">{room.name}</span>
-				{countOn(bulbs) !== 0 && (
-					<span className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-						{bulbs.map((bulb) => (
-							<Bulb key={bulb.id} bulb={bulb} />
-						))}
-					</span>
-				)}
+				<span className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+					{bulbs.map((bulb) => (
+						<Bulb key={bulb.id} bulb={bulb} />
+					))}
+				</span>
 			</button>
 			{isOn === null ? (
-				<span>
-					<span aria-hidden="true">–</span>
-					<span className="sr-only">état inconnu</span>
-				</span>
+				<span className="shrink-0 text-sm opacity-70">Injoignable</span>
 			) : (
 				<Switch
 					aria-label={`Éclairage ${room.name}`}
@@ -135,13 +129,17 @@ function Bulb({ bulb }: { bulb: LightBulb }) {
 	const { isOn, color } = bulb.light;
 	const { short, full } = describeBulb(bulb);
 	return (
-		<span className="flex items-center gap-x-1" title={full}>
+		<span
+			className={cn("flex items-center gap-x-1", isOn === null && "opacity-50")}
+			title={full}
+		>
 			<span
 				className={cn(
 					"size-3.5 rounded-full border-2",
 					// At night, an empty circle needs a lighter edge to be seen.
-					isOn ? "border-primary bg-lighting" : "border-foreground",
-					isOn === null && "border-dashed",
+					isOn
+						? "border-primary bg-lighting"
+						: "border-dashed border-foreground",
 				)}
 				style={{ backgroundColor: color ?? undefined }}
 				aria-hidden="true"

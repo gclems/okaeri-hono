@@ -8,14 +8,6 @@ export const selectLitRooms = selectRoomsWith("light_bulb");
 export const selectBulbs = (roomId: string) =>
 	selectDevicesIn("light_bulb", roomId);
 
-/** Null when no bulb is known to be on, and at least one is unknown (C8). */
-export function countOn(bulbs: LightBulb[]): number | null {
-	const count = bulbs.filter(({ light }) => light.isOn).length;
-	return count === 0 && bulbs.some(({ light }) => light.isOn === null)
-		? null
-		: count;
-}
-
 /**
  * Whether a room is on, as its switch shows it. Null when no bulb can be reached:
  * a switch would then pretend to know. One unplugged bulb does not take it away.
