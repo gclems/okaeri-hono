@@ -94,6 +94,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
 
     steps:
       - name: Connect to Tailscale
@@ -113,16 +114,22 @@ jobs:
           ssh-keyscan -H homeserver >> ~/.ssh/known_hosts
 
       # Only the okaeri-hono service is touched: the Laravel version keeps running.
+      # The image is private: the job's short-lived token goes through stdin, into a
+      # temporary Docker config. Escaped \$ expand on the homeserver, the others here.
       - name: Deploy and wait until it is healthy
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE: ghcr.io/gclems/okaeri-hono:sha-${{ github.sha }}
         run: |
-          ssh -i ~/.ssh/okaeri-deploy gclems@homeserver "
+          printf '%s\n' "$GITHUB_TOKEN" | ssh -i ~/.ssh/okaeri-deploy gclems@homeserver "
             set -e
+            dir=\$(mktemp -d)
+            trap 'rm -rf \"\$dir\"' EXIT
+            docker --config \"\$dir\" login ghcr.io -u '$GITHUB_ACTOR' --password-stdin
+            docker --config \"\$dir\" pull '$IMAGE'
             export OKAERI_HONO_IMAGE='$IMAGE'
             cd ~/Projects/homeserver
-            docker compose -f compose.yaml pull okaeri-hono
-            docker compose -f compose.yaml up -d --no-deps --wait --wait-timeout 90 okaeri-hono || {
+            docker compose -f compose.yaml up -d --pull never --no-deps --wait --wait-timeout 90 okaeri-hono || {
               docker compose -f compose.yaml logs --tail=100 okaeri-hono
               exit 1
             }
