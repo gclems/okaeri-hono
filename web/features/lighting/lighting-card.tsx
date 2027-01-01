@@ -96,12 +96,15 @@ const RoomLights = memo(function RoomLights({ room }: { room: Room }) {
 				<span className="block truncate">{room.name}</span>
 				<span className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
 					{bulbs.map((bulb) => (
-						<Bulb key={bulb.id} bulb={bulb} />
+						<Bulb key={bulb.id} bulb={bulb} isAlone={bulbs.length === 1} />
 					))}
 				</span>
 			</button>
 			{isOn === null ? (
-				<span className="shrink-0 text-sm opacity-70">Injoignable</span>
+				<span>
+					<span aria-hidden="true">–</span>
+					<span className="sr-only">état inconnu</span>
+				</span>
 			) : (
 				<Switch
 					aria-label={`Éclairage ${room.name}`}
@@ -125,7 +128,7 @@ const RoomLights = memo(function RoomLights({ room }: { room: Room }) {
 	);
 });
 
-function Bulb({ bulb }: { bulb: LightBulb }) {
+function Bulb({ bulb, isAlone }: { bulb: LightBulb; isAlone: boolean }) {
 	const { isOn, color } = bulb.light;
 	const { short, full } = describeBulb(bulb);
 	return (
@@ -144,9 +147,12 @@ function Bulb({ bulb }: { bulb: LightBulb }) {
 				style={{ backgroundColor: color ?? undefined }}
 				aria-hidden="true"
 			/>
-			<span className="text-metric text-xs" aria-hidden="true">
-				{short}
-			</span>
+			{/* The dash in place of the switch already says it for a lone bulb. */}
+			{!(isAlone && isOn === null) && (
+				<span className="text-metric text-xs" aria-hidden="true">
+					{short}
+				</span>
+			)}
 			<span className="sr-only">{full}</span>
 		</span>
 	);
