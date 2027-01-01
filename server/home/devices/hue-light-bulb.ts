@@ -1,4 +1,5 @@
 import { defineDevice } from "./define-device.ts";
+import { byDomain } from "./readers.ts";
 
 /** Modes for which Home Assistant accepts, and converts, an RGB color. */
 const COLOR_MODES = ["xy", "hs", "rgb", "rgbw", "rgbww"];
@@ -14,8 +15,9 @@ export const hueLightBulb = defineDevice({
 		/philips|signify/.test(manufacturer?.toLowerCase() ?? "") &&
 		!GROUP_MODELS.includes(model ?? ""),
 
-	project: (device, find) => {
-		const light = find.byDomain("light");
+	entities: { light: byDomain("light") },
+
+	project: (device, { light }) => {
 		// Hue also makes switches and sensors.
 		if (!light) return null;
 		const isOn = toIsOn(light.value);

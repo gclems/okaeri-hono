@@ -1,6 +1,9 @@
 import type { Device, Room as DisplayedRoom } from "#shared/devices.ts";
 import type { HomeChange, HomeSnapshot } from "#shared/live-messages.ts";
-import type { DeviceDefinition } from "./devices/define-device.ts";
+import {
+	type DeviceDefinition,
+	projectDevice,
+} from "./devices/define-device.ts";
 import { devices as knownDevices } from "./devices/index.ts";
 import { findEntities } from "./find-entities.ts";
 
@@ -111,7 +114,7 @@ export function createHomeState({
 			);
 			for (const definition of definitions) {
 				if (!definition.matches(device)) continue;
-				const projection = definition.project(device, find);
+				const projection = projectDevice(definition, device, find);
 				if (projection) {
 					failingDevices.delete(deviceId);
 					return projection;

@@ -1,5 +1,6 @@
 import type { Device } from "#shared/devices.ts";
 import type { HomeDevice } from "../home-state.ts";
+import type { Reader } from "./readers.ts";
 
 export type FoundEntity = {
 	entityId: string;
@@ -13,16 +14,40 @@ export type Find = {
 	byDomain: (domain: string) => FoundEntity | null;
 	/** By what follows the name of the device, as in `sensor.door_batterie`. */
 	bySuffix: (domain: string, suffix: string) => FoundEntity | null;
-	/** From 0 to 100, or null when it is not known (C8). */
-	battery: () => number | null;
 };
 
-export type DeviceDefinition = {
+type Entities = Record<string, Reader<unknown>>;
+
+/** What each reader gives, under the same name. */
+type Values<Read extends Entities> = {
+	[Name in keyof Read]: ReturnType<Read[Name]["read"]>;
+};
+
+export type DeviceDefinition<Read extends Entities = Entities> = {
 	matches: (device: HomeDevice) => boolean;
-	/** What the screens see, or null when the device lacks the needed entity. */
-	project: (device: HomeDevice, find: Find) => Device | null;
+	/** What is read of the device. Each name stands for one entity. */
+	entities: Read;
+	/**
+	 * What the screens see, or null when the device lacks the needed entity.
+	 * Written as a method, so that a list can hold every type of device.
+	 */
+	project(device: HomeDevice, values: Values<Read>): Device | null;
 };
 
 /** Everything Okaeri knows about one type of device (F5). */
-export const defineDevice = (definition: DeviceDefinition): DeviceDefinition =>
-	definition;
+export const defineDevice = <Read extends Entities>(
+	definition: DeviceDefinition<Read>,
+): DeviceDefinition<Read> => definition;
+
+/** Reads the named entities of a device, then describes it. */
+export function projectDevice(
+	{ entities, project }: DeviceDefinition,
+	device: HomeDevice,
+	find: Find,
+): Device | null {
+	const values = Object.entries(entities).map(([name, reader]) => [
+		name,
+		reader.read(reader.find(find)),
+	]);
+	return project(device, Object.fromEntries(values));
+}

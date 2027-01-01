@@ -106,9 +106,9 @@ it("C6: a device that fails is reported once and left out", () => {
 	const onDeviceError = vi.fn();
 	const fragile = defineDevice({
 		...hueLightBulb,
-		project: (device, find) => {
-			if (find.byDomain("light")?.attributes.broken) throw new Error("broken");
-			return hueLightBulb.project(device, find);
+		project: (device, values) => {
+			if (values.light?.attributes.broken) throw new Error("broken");
+			return hueLightBulb.project(device, values);
 		},
 	});
 	const { home, changes } = follow({ definitions: [fragile], onDeviceError });

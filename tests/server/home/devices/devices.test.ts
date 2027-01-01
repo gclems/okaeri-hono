@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { devices } from "../../../../server/home/devices/index.ts";
 
 const folder = join(import.meta.dirname, "../../../../server/home/devices");
-const shared = ["define-device.ts", "index.ts"];
+const shared = ["define-device.ts", "index.ts", "readers.ts"];
 
 it("F5: each file is one type of device, and is in the list", async () => {
 	const files = readdirSync(folder).filter((file) => !shared.includes(file));
@@ -16,6 +16,10 @@ it("F5: each file is one type of device, and is in the list", async () => {
 	expect(new Set(definitions.flat())).toEqual(new Set(devices));
 	expect(devices).toHaveLength(files.length);
 	for (const definition of devices) {
-		expect(Object.keys(definition).toSorted()).toEqual(["matches", "project"]);
+		expect(Object.keys(definition).toSorted()).toEqual([
+			"entities",
+			"matches",
+			"project",
+		]);
 	}
 });
