@@ -11,7 +11,8 @@ const toIcon = (iconUrl: string) =>
 	L.icon({
 		iconUrl,
 		iconSize: [40, 40],
-		iconAnchor: [20, 20],
+		// The tip of the pin, at the bottom.
+		iconAnchor: [20, 40],
 		className: "drop-shadow-lg",
 	});
 const carIcon = toIcon(car);
@@ -82,7 +83,8 @@ export function createLeafletMap(container: HTMLElement) {
 				const places = user ? [car, user] : [car];
 				isMovingItself = true;
 				map.fitBounds(L.latLngBounds(places.map(toPoint)), {
-					padding: [40, 40],
+					paddingTopLeft: [40, 50],
+					paddingBottomRight: [40, 30],
 					maxZoom: STREET_ZOOM,
 					animate: false,
 				});
