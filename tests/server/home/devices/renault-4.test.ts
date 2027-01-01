@@ -87,6 +87,20 @@ it.each([
 });
 
 it.each([
+	["125", "min", 125],
+	["2.5", "h", 150],
+	["5400", "s", 90],
+	["0", "h", 0],
+	["125", "parsec", 125],
+	["125", {}, 125],
+	["unavailable", "h", null],
+])("reads a remaining time of %s %j as %s minutes", (value, unit, minutes) => {
+	expect(projectSample("car", { values: { _restant: [value, unit] } })).toEqual(
+		{ ...full, remainingChargingMinutes: minutes },
+	);
+});
+
+it.each([
 	{},
 	{ latitude: 45 },
 	{ latitude: null, longitude: null },

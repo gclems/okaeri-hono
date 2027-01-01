@@ -3,6 +3,7 @@ import { defineDevice, type FoundEntity } from "./define-device.ts";
 import {
 	battery,
 	byDomainAndSuffix,
+	durationInMinutes,
 	percentage,
 	sensor,
 	sensorState,
@@ -27,14 +28,11 @@ export const renault4 = defineDevice({
 		plug: sensorState("etat_du_branchement"),
 		/** Also tells about the flap. */
 		charge: sensorState("etat_de_charge"),
-		remainingCharge: sensor("temps_de_charge_restant"),
+		remainingChargingMinutes: durationInMinutes("temps_de_charge_restant"),
 		location: byDomainAndSuffix("device_tracker", "localisation"),
 	},
 
-	project: (
-		device,
-		{ plug, charge, remainingCharge, location, ...values },
-	) => ({
+	project: (device, { plug, charge, location, ...values }) => ({
 		type: "car",
 		id: device.id,
 		name: device.name,
@@ -43,7 +41,6 @@ export const renault4 = defineDevice({
 		isPlugged: plug === null ? null : (PLUGGED[plug] ?? null),
 		isCharging: charge === null ? null : charge === "charge_in_progress",
 		isFlapOpen: charge === null ? null : charge === "energy_flap_opened",
-		remainingChargingMinutes: remainingCharge?.value ?? null,
 		coordinates: toCoordinates(location),
 	}),
 });

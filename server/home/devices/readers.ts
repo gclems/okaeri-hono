@@ -37,6 +37,27 @@ export const sensor = (suffix: string): Reader<Measurement | null> => ({
 	},
 });
 
+const MINUTES_PER_UNIT = new Map([
+	["s", 1 / 60],
+	["min", 1],
+	["h", 60],
+]);
+
+/** In minutes, whatever unit was chosen in Home Assistant. */
+export const durationInMinutes = (suffix: string): Reader<number | null> => {
+	const { find, read } = sensor(suffix);
+	return {
+		find,
+		read: (entity) => {
+			const duration = read(entity);
+			return (
+				duration &&
+				duration.value * (MINUTES_PER_UNIT.get(duration.unit ?? "min") ?? 1)
+			);
+		},
+	};
+};
+
 /** One of the texts a sensor can give. */
 export const sensorState = (suffix: string): Reader<string | null> =>
 	text("sensor", suffix);
