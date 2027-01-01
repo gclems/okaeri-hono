@@ -93,8 +93,15 @@ async function connectOnce(
 			lost.close();
 			ended.abort(new Error("Home Assistant connection lost"));
 		});
-		await synchronize({ connection, home, log, timings, signal });
-		home.setConnected(true);
+		await synchronize({
+			connection,
+			home,
+			log,
+			timings,
+			signal,
+			// Not before: screens would take the previous state for the current one.
+			onLoaded: () => home.setConnected(true),
+		});
 		return await pingUntilSilent(connection, timings, signal);
 	} catch (error) {
 		const reason = signal.aborted ? signal.reason : error;

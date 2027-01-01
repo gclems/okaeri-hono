@@ -19,7 +19,7 @@ Les variables se règlent dans un fichier `.env`, sur le modèle de `.env.exampl
 
 ## Déploiement
 
-Chaque fusion sur `main` publie `ghcr.io/gclems/okaeri-hono`. Le déploiement sur `homeserver` ne part que si la variable de dépôt `DEPLOY_ENABLED` vaut `true`. Il demande les secrets `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE` et `SSH_PRIVATE_KEY`, et le service ci-dessous dans `~/Projects/homeserver/compose.yaml`. L'image reste privée : le Raspberry Pi reçoit un accès temporaire à chaque déploiement.
+Chaque fusion sur `main` publie `ghcr.io/gclems/okaeri-hono`. Le déploiement sur `homeserver` ne part que si la variable de dépôt `DEPLOY_ENABLED` vaut `true`. Il demande les secrets `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE` et `SSH_PRIVATE_KEY`, et le service ci-dessous dans `~/Projects/homeserver/compose.yaml`. L'image reste privée : le Raspberry Pi reçoit un accès temporaire à chaque déploiement. La dernière version déployée avec succès y porte aussi l'étiquette `latest` : `docker compose up -d okaeri-hono` la relance sans accès au registre.
 
 ```yaml
 services:
@@ -34,12 +34,15 @@ services:
       HOME_ASSISTANT_URL: homeassistant.example:8123 # sans ws:// ni chemin
       HOME_ASSISTANT_SCHEME: wss # ou ws
       HOME_ASSISTANT_TOKEN: ${HOME_ASSISTANT_TOKEN} # dans le .env voisin
+    # networks: [reseau-de-home-assistant] # si son adresse est un nom Docker
     volumes:
       - okaeri-hono-data:/data
 
 volumes:
   okaeri-hono-data:
 ```
+
+Si l'adresse de Home Assistant est un nom Docker, le service doit partager son réseau : ajouter la ligne `networks:`, et déclarer ce réseau au premier niveau du fichier, avec `external: true` s'il vient d'ailleurs. Les variables peuvent aussi venir d'un fichier, avec `env_file`.
 
 `/healthz` indique si Home Assistant est connecté, et le nombre de pièces, d'appareils et d'entités chargés.
 

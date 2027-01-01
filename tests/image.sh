@@ -28,8 +28,12 @@ docker exec "$container" node --input-type=module --eval '
 	const page = await (await get("/")).text();
 	const script = page.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
 	if (!script || !(await get(script)).ok) throw new Error("Front end is missing");
+	const health = await (await get("/healthz")).json();
+	const build = page.match(/name="okaeri-build" content="([^"]*)"/)?.[1];
+	// Otherwise, every screen would reload for nothing.
+	if (build !== health.version) throw new Error(`Page is ${build}, server is ${health.version}`);
 	if (process.getuid() === 0) throw new Error("Container runs as root");
-	console.log(process.arch, process.version, await (await get("/healthz")).json());
+	console.log(process.arch, process.version, health);
 '
 
 docker stop "$container" >/dev/null

@@ -3,7 +3,21 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- Version this page was built from, set by vite.config.ts. -->
+		<meta name="okaeri-build" content="%OKAERI_BUILD_ID%" />
 		<title>Okaeri</title>
+		<script>
+			// Same rule as web/styles/theme.ts, before the first paint.
+			const hour = Number(
+				new Intl.DateTimeFormat("en-GB", {
+					hour: "2-digit",
+					hourCycle: "h23",
+					timeZone: "Europe/Paris",
+				}).format(new Date()),
+			);
+			document.documentElement.dataset.theme =
+				hour >= 7 && hour < 19 ? "day" : "night";
+		</script>
 	</head>
 	<body>
 		<div id="root"></div>

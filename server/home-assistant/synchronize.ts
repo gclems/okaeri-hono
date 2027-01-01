@@ -14,6 +14,8 @@ type Options = {
 	timings: Timings;
 	/** Aborted when this connection ends: nothing may reach `home` after that. */
 	signal: AbortSignal;
+	/** Called once, when every list has been loaded over this connection. */
+	onLoaded: () => void;
 };
 
 /**
@@ -21,7 +23,7 @@ type Options = {
  * once changes are followed; lists are loaded, and retried, in the background.
  */
 export async function synchronize(options: Options): Promise<void> {
-	const { connection, home, log, timings, signal } = options;
+	const { connection, home, log, timings, signal, onLoaded } = options;
 	const missing = new Set(Object.values(lists).map(({ name }) => name));
 	const reportedStates = new Set<string>();
 
@@ -31,13 +33,15 @@ export async function synchronize(options: Options): Promise<void> {
 
 	function refresher<Item>(list: List<Item>, store: (items: Item[]) => void) {
 		return createRefresher(options, list.name, async () => {
-			store(
-				await readList(
-					{ connection, log, timeoutMs: timings.answerTimeoutMs, signal },
-					list,
-				),
+			const items = await readList(
+				{ connection, log, timeoutMs: timings.answerTimeoutMs, signal },
+				list,
 			);
+			// The connection can end between the answer and its use.
+			signal.throwIfAborted();
+			store(items);
 			if (missing.delete(list.name) && missing.size === 0) {
+				onLoaded();
 				log.info("Home Assistant loaded", {
 					...home.counts(),
 					inputs: home.inputs().length,
@@ -50,17 +54,15 @@ export async function synchronize(options: Options): Promise<void> {
 	const refreshDevices = refresher(lists.devices, home.setDevices);
 	const refreshEntities = refresher(lists.entities, home.setEntities);
 	const loadStates = refresher(lists.states, (items) => {
-		home.setStates(items);
+		// Merged first: an old state must never be displayed, even briefly.
+		const states = new Map(items.map((state) => [state.entityId, state]));
 		for (const [entityId, state] of changesDuringLoad ?? []) {
-			applyChange(entityId, state);
+			if (state) states.set(entityId, state);
+			else states.delete(entityId);
 		}
+		home.setStates([...states.values()]);
 		changesDuringLoad = null;
 	});
-
-	function applyChange(entityId: string, state: EntityState | null): void {
-		if (state) home.setState(state);
-		else home.removeState(entityId);
-	}
 
 	function onStateChanged(event: unknown): void {
 		const change = parseStateChange(event);
@@ -74,7 +76,8 @@ export async function synchronize(options: Options): Promise<void> {
 		}
 		const { entityId, state } = change.data;
 		changesDuringLoad?.set(entityId, state);
-		applyChange(entityId, state);
+		if (state) home.setState(state);
+		else home.removeState(entityId);
 	}
 
 	const follow = (eventType: string, onEvent: (event: unknown) => void) =>

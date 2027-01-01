@@ -1,0 +1,53 @@
+import { create } from "zustand";
+import type { Device, Room } from "#shared/devices.ts";
+import type { LiveMessage } from "#shared/live-messages.ts";
+import type { Link } from "./live-stream.ts";
+
+export type HomeStore = {
+	/** Between this screen and the server. */
+	link: Link;
+	/** False until the first snapshot: nothing is known yet. */
+	isLoaded: boolean;
+	isHomeAssistantConnected: boolean;
+	rooms: Room[];
+	devices: ReadonlyMap<string, Device>;
+};
+
+/** What a message changes. Everything else keeps its identity. */
+export function applyMessage(
+	state: HomeStore,
+	message: LiveMessage,
+): Partial<HomeStore> {
+	switch (message.type) {
+		case "snapshot":
+			return {
+				isLoaded: true,
+				isHomeAssistantConnected: message.home.connected,
+				rooms: message.home.rooms,
+				devices: new Map(
+					message.home.devices.map((device) => [device.id, device]),
+				),
+			};
+		case "device.updated":
+			return {
+				devices: new Map(state.devices).set(message.device.id, message.device),
+			};
+		case "device.removed": {
+			const devices = new Map(state.devices);
+			devices.delete(message.deviceId);
+			return { devices };
+		}
+		case "rooms.updated":
+			return { rooms: message.rooms };
+		case "home-assistant.status":
+			return { isHomeAssistantConnected: message.connected };
+	}
+}
+
+export const useHomeStore = create<HomeStore>(() => ({
+	link: "connecting",
+	isLoaded: false,
+	isHomeAssistantConnected: false,
+	rooms: [],
+	devices: new Map(),
+}));

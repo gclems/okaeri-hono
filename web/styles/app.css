@@ -1,10 +1,71 @@
 @import "tailwindcss";
 @import "shanty-ui/css/shanty-ui.css";
-@import "shanty-ui/css/themes/default.css";
+
+@import "./themes/day.css";
+@import "./themes/night.css";
 
 @source "../**/*.tsx";
 @source "../../node_modules/shanty-ui/dist";
 
+@theme inline {
+	/* Inter, Manrope and JetBrains Mono are used where the device has them. */
+	--font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+	--font-heading: "Manrope", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+	--color-lighting: var(--lighting);
+
+	--color-db-foreground: var(--db-foreground);
+	--color-db-outline: var(--db-outline);
+}
+
+@utility text-metric {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.03em;
+}
+
+@utility text-db {
+	@apply font-semibold text-db-foreground;
+	text-shadow:
+		-2px -2px 0 var(--color-db-outline),
+		-1px -2px 0 var(--color-db-outline),
+		0 -2px 0 var(--color-db-outline),
+		1px -2px 0 var(--color-db-outline),
+		2px -2px 0 var(--color-db-outline),
+		-2px -1px 0 var(--color-db-outline),
+		2px -1px 0 var(--color-db-outline),
+		-2px 0 0 var(--color-db-outline),
+		2px 0 0 var(--color-db-outline),
+		-2px 1px 0 var(--color-db-outline),
+		2px 1px 0 var(--color-db-outline),
+		-2px 2px 0 var(--color-db-outline),
+		-1px 2px 0 var(--color-db-outline),
+		0 2px 0 var(--color-db-outline),
+		1px 2px 0 var(--color-db-outline),
+		2px 2px 0 var(--color-db-outline);
+}
+
+@utility surface-texture {
+	&::before {
+		content: "";
+		@apply absolute inset-0 -z-10 bg-repeat opacity-98;
+		background-image: var(--background-texture);
+	}
+}
+
 body {
-	@apply bg-background font-sans text-foreground;
+	@apply bg-background font-sans text-base text-foreground;
+}
+
+[data-slot="card"] {
+	@apply border-3 border-primary shadow-none relative isolate bg-transparent! surface-texture;
+	@apply rounded-4xl;
+}
+
+[data-slot="card-title"] {
+	@apply text-xl;
+	@apply text-db;
+
+	@apply flex items-center gap-x-2;
 }

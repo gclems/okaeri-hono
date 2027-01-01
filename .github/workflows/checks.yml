@@ -133,4 +133,7 @@ jobs:
               docker compose -f compose.yaml logs --tail=100 okaeri-hono
               exit 1
             }
+            # Only now that it is healthy: a manual \`docker compose up\` then finds
+            # the last good version, without access to the private registry.
+            docker tag '$IMAGE' ghcr.io/gclems/okaeri-hono:latest
           "

@@ -1,13 +1,16 @@
-import { Card, ShantyRoot } from "shanty-ui";
+import { ShantyRoot } from "shanty-ui";
+import { ConnectionStatus } from "./features/connection/connection-status.tsx";
+import { LightingCard } from "./features/lighting/lighting-card.tsx";
 
 export function App() {
 	return (
 		<ShantyRoot toast tooltip>
-			<main className="flex min-h-screen items-center justify-center p-4">
-				<Card className="w-full max-w-sm">
-					<Card.Header title="Okaeri" />
-					<Card.Body>Le tableau de bord arrive bientôt.</Card.Body>
-				</Card>
+			<main className="min-h-dvh p-2 md:p-4">
+				<h1 className="sr-only">Okaeri</h1>
+				<ConnectionStatus />
+				<div className="grid grid-cols-1 content-start gap-4 md:grid-cols-2 lg:grid-cols-3">
+					<LightingCard />
+				</div>
 			</main>
 		</ShantyRoot>
 	);

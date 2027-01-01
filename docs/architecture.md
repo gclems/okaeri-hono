@@ -120,7 +120,8 @@ type LiveMessage =
 ```
 
 - Si `buildId` diffère de la version chargée, l'écran se recharge.
-- Un signal toutes les 15 secondes permet à l'écran de détecter une connexion morte.
+- Un signal toutes les 15 secondes, l'événement `heartbeat`, permet à l'écran de détecter une connexion morte.
+- `connected` ne vaut `true` qu'une fois toute la maison chargée : un ancien état ne passe jamais pour l'état actuel.
 - Un écran figé qui ne lit plus son flux est coupé au-delà d'un volume en attente fixé. Il reçoit un instantané en revenant.
 - Le serveur répond même si Home Assistant est injoignable, et l'instantané le signale (F13).
 

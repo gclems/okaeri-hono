@@ -8,7 +8,11 @@ import { log } from "./lib/log.ts";
 
 const config = readConfig(process.env);
 const database = openDatabase(config.databasePath);
-const home = createHomeState();
+const home = createHomeState({
+	onDeviceError: (deviceId, error) =>
+		log.error("Device left out", error, { deviceId }),
+});
+const stopping = new AbortController();
 const app = createApp({
 	version: config.version,
 	webRoot: "dist",
@@ -17,6 +21,7 @@ const app = createApp({
 		connected: home.isConnected(),
 		...home.counts(),
 	}),
+	live: { home, stopping: stopping.signal },
 	onError: log.error,
 });
 const server = await startServer(app, config.port);
@@ -33,6 +38,7 @@ async function stop(signal: string): Promise<void> {
 	if (isStopping) return;
 	isStopping = true;
 	log.info("Okaeri stopping", { signal });
+	stopping.abort();
 	await Promise.all([server.stop(), homeAssistant.stop()]);
 	database.close();
 	log.info("Okaeri stopped");
