@@ -12,5 +12,5 @@
 		"verbatimModuleSyntax": true,
 		"skipLibCheck": true
 	},
-	"include": ["server", "shared", "tests"]
+	"include": ["server", "shared", "tests", "*.config.ts"]
 }

@@ -35,3 +35,95 @@ jobs:
 
       - name: Tests
         run: npm test
+
+  image:
+    name: Arm64 image
+    needs: checks
+    # Same architecture as the Raspberry Pi, so the image is run, not emulated.
+    runs-on: ubuntu-24.04-arm
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      IMAGE: ghcr.io/gclems/okaeri-hono:sha-${{ github.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          tags: ${{ env.IMAGE }}
+          build-args: OKAERI_VERSION=${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/gclems/okaeri-hono
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run the image and wait until it is healthy
+        run: sh tests/image.sh "$IMAGE"
+
+      - name: Publish the tested image
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE" ghcr.io/gclems/okaeri-hono:latest
+          docker push "$IMAGE"
+          docker push ghcr.io/gclems/okaeri-hono:latest
+
+  deploy:
+    name: Deploy to homeserver
+    needs: image
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    # One deployment at a time, and never interrupted halfway.
+    concurrency:
+      group: deploy
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: homeserver
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/okaeri-deploy)
+          ssh-keyscan -H homeserver >> ~/.ssh/known_hosts
+
+      # Only the okaeri-hono service is touched: the Laravel version keeps running.
+      - name: Deploy and wait until it is healthy
+        env:
+          IMAGE: ghcr.io/gclems/okaeri-hono:sha-${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/okaeri-deploy gclems@homeserver "
+            set -e
+            export OKAERI_HONO_IMAGE='$IMAGE'
+            cd ~/Projects/homeserver
+            docker compose -f compose.yaml pull okaeri-hono
+            docker compose -f compose.yaml up -d --no-deps --wait --wait-timeout 90 okaeri-hono || {
+              docker compose -f compose.yaml logs --tail=100 okaeri-hono
+              exit 1
+            }
+          "
