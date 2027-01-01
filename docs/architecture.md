@@ -113,11 +113,11 @@ export const aqaraDoorLock = defineDevice({
 
 - Un événement n'est créé que si la valeur ou un attribut gardé change. `changes` liste ce qui diffère de l'événement précédent : `value`, puis les noms d'attributs.
 - Un changement à moins de 2 secondes du dernier événement de la même entité le remplace. Si l'entité revient à son état d'avant, l'événement disparaît. Ce délai ne dépend pas de l'heure du Raspberry Pi.
-- Au redémarrage ou à la reconnexion, l'état reçu est comparé au dernier événement connu. Un changement survenu entre-temps est enregistré à l'heure où il est constaté.
+- Au redémarrage ou à la reconnexion, l'état reçu est comparé au dernier événement connu. Un changement survenu entre-temps est enregistré à l'heure où il est constaté. Après un redémarrage, une entité inchangée depuis plus de 7 jours reçoit un nouvel événement : le précédent a été effacé, et rien ne permet de comparer.
 - Si l'écriture échoue, l'erreur est dite une fois dans les logs, sans les valeurs, et les changements attendent en mémoire. Les essais s'espacent jusqu'à une minute. Au-delà de 2 000 changements en attente, seul le dernier état de chaque entité est gardé.
 - À l'arrêt, ce qui attend est écrit avant de fermer la base.
 
-Les événements de plus de 7 jours sont effacés au démarrage et chaque jour à 3 h, à Paris. Une heure fausse ne doit rien effacer : la purge suit l'ordre d'enregistrement, s'abstient si aucun événement n'est récent, et attend le lendemain si l'horloge vient d'être changée.
+Les événements de plus de 7 jours sont effacés au démarrage et chaque jour à 3 h, à Paris. La purge se méfie d'une heure fausse : elle suit l'ordre d'enregistrement, s'abstient si aucun événement n'est récent, et attend le lendemain si l'horloge vient d'être changée. Une horloge fausse de quelques jours au démarrage peut malgré tout effacer trop tôt.
 
 `GET /api/journal` donne les événements du plus récent au plus ancien, avec les noms actuels de l'entité, de l'appareil et de la pièce. `limit` va de 1 à 100 (10 par défaut), et `before` reprend le `next` de la page précédente. Une demande invalide reçoit `422`. Après chaque écriture, les écrans reçoivent `journal.updated`, sans contenu. La carte « Historique » est prête mais masquée, comme dans Laravel : aucun écran ne lit donc le journal.
 

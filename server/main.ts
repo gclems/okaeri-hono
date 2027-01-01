@@ -18,6 +18,8 @@ const database = openDatabase(config.databasePath);
 const home = createHomeState({
 	onDeviceError: (deviceId, error) =>
 		log.error("Device left out", error, { deviceId }),
+	onJournalError: (deviceId, error) =>
+		log.error("Device not followed by the journal", error, { deviceId }),
 });
 // Before the server, so that the first screen gets what the database remembers.
 const stopWeather = startWeather({
