@@ -1,0 +1,126 @@
+import {
+	DashboardSpeed01Icon,
+	DropletIcon,
+	ThermometerIcon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useState } from "react";
+import { Card, cn } from "shanty-ui";
+import { useShallow } from "zustand/react/shallow";
+import type { ClimateSensor, Room } from "#shared/devices.ts";
+import { selectIsHomeKnown, useHomeStore } from "../../live/home-store.ts";
+import { selectDevicesIn, selectRoomsWith } from "../../live/select-devices.ts";
+import { Carousel } from "../../ui/carousel.tsx";
+import { Measure } from "../../ui/measure.tsx";
+import { findDiscomfort } from "./comfort.ts";
+import comfort from "./comfort.webp";
+
+const selectRooms = selectRoomsWith("climate_sensor");
+
+export function ComfortCard({ className }: { className?: string }) {
+	const rooms = useHomeStore(useShallow(selectRooms));
+	const isHomeKnown = useHomeStore(selectIsHomeKnown);
+	const [position, setPosition] = useState(0);
+	// Rooms can disappear while the last one is in view.
+	const index = Math.min(position, Math.max(0, rooms.length - 1));
+	return (
+		<Card className={className}>
+			<Card.Header
+				title={
+					<>
+						<img src={comfort} alt="" />
+						Confort
+						{/* Each slide also names its room, for screen readers. */}
+						<span
+							className="ml-auto min-w-0 truncate text-base font-normal text-foreground text-shadow-none"
+							aria-hidden="true"
+						>
+							{rooms[index]?.name}
+						</span>
+					</>
+				}
+			/>
+			<Card.Body>
+				{rooms.length === 0 ? (
+					<p>{isHomeKnown ? "Aucun capteur." : "En attente des capteurs…"}</p>
+				) : (
+					<Carousel
+						label="Confort par pièce"
+						slides={rooms.map((room) => ({
+							id: room.id,
+							name: room.name,
+							content: <RoomClimate room={room} />,
+						}))}
+						index={index}
+						onIndexChange={setPosition}
+					/>
+				)}
+			</Card.Body>
+		</Card>
+	);
+}
+
+function RoomClimate({ room }: { room: Room }) {
+	const sensors = useHomeStore(
+		useShallow(selectDevicesIn("climate_sensor", room.id)),
+	);
+	return (
+		<div className="space-y-4">
+			<h3 className="sr-only">{room.name}</h3>
+			{sensors.map((sensor) => (
+				<div key={sensor.id}>
+					{sensors.length > 1 && (
+						<p className="truncate text-center text-xs">{sensor.name}</p>
+					)}
+					<Climate sensor={sensor} />
+				</div>
+			))}
+		</div>
+	);
+}
+
+function Climate({ sensor }: { sensor: ClimateSensor }) {
+	const discomfort = findDiscomfort(sensor.temperature);
+	return (
+		<>
+			<p className="flex min-h-12 items-center justify-center gap-x-1">
+				<HugeiconsIcon
+					icon={ThermometerIcon}
+					size="1.75rem"
+					aria-hidden="true"
+				/>
+				<span className="sr-only">Température</span>
+				<Measure
+					measurement={sensor.temperature}
+					decimals={1}
+					className={cn(
+						"text-2xl",
+						discomfort === "hot" && "text-temperature-excessive",
+						discomfort === "cold" && "text-temperature-low",
+					)}
+				/>
+				{discomfort && (
+					<span className="sr-only">
+						{discomfort === "hot" ? "trop élevée" : "trop basse"}
+					</span>
+				)}
+			</p>
+			<div className="flex flex-wrap justify-around gap-x-3 gap-y-1">
+				<p className="flex items-center gap-x-1">
+					<HugeiconsIcon icon={DropletIcon} size="1rem" aria-hidden="true" />
+					<span className="sr-only">Humidité</span>
+					<Measure measurement={sensor.humidity} decimals={1} />
+				</p>
+				<p className="flex items-center gap-x-1">
+					<HugeiconsIcon
+						icon={DashboardSpeed01Icon}
+						size="1rem"
+						aria-hidden="true"
+					/>
+					<span className="sr-only">Pression</span>
+					<Measure measurement={sensor.pressure} />
+				</p>
+			</div>
+		</>
+	);
+}
