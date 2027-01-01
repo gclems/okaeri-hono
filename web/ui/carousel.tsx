@@ -47,7 +47,7 @@ export function Carousel({ label, slides, index, onIndexChange }: Props) {
 		>
 			<ul
 				ref={track}
-				className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth scrollbar-none motion-reduce:scroll-auto"
+				className="flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden scroll-smooth scrollbar-none motion-reduce:scroll-auto"
 				onScroll={({ currentTarget: { scrollLeft, clientWidth } }) => {
 					if (clientWidth > 0) {
 						onIndexChange(Math.round(scrollLeft / clientWidth));
