@@ -1,9 +1,7 @@
-import {
-	DashboardSpeed01Icon,
-	DropletIcon,
-	ThermometerIcon,
-} from "@hugeicons/core-free-icons";
+import { DashboardSpeed01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import humidity from "@meteocons/svg/fill/humidity.svg";
+import thermometer from "@meteocons/svg/fill/thermometer.svg";
 import { useState } from "react";
 import { Card, cn } from "shanty-ui";
 import { useShallow } from "zustand/react/shallow";
@@ -12,6 +10,7 @@ import { selectIsHomeKnown, useHomeStore } from "../../live/home-store.ts";
 import { selectDevicesIn, selectRoomsWith } from "../../live/select-devices.ts";
 import { Carousel } from "../../ui/carousel.tsx";
 import { Measure } from "../../ui/measure.tsx";
+import { Meteocon } from "../../ui/meteocon.tsx";
 import { findDiscomfort } from "./comfort.ts";
 import comfort from "./comfort.webp";
 
@@ -84,11 +83,7 @@ function Climate({ sensor }: { sensor: ClimateSensor }) {
 	return (
 		<>
 			<p className="flex min-h-12 items-center justify-center gap-x-1">
-				<HugeiconsIcon
-					icon={ThermometerIcon}
-					size="1.75rem"
-					aria-hidden="true"
-				/>
+				<Meteocon src={thermometer} className="size-8" />
 				<span className="sr-only">Température</span>
 				<Measure
 					measurement={sensor.temperature}
@@ -107,7 +102,7 @@ function Climate({ sensor }: { sensor: ClimateSensor }) {
 			</p>
 			<div className="flex flex-wrap justify-around gap-x-3 gap-y-1">
 				<p className="flex items-center gap-x-1">
-					<HugeiconsIcon icon={DropletIcon} size="1rem" aria-hidden="true" />
+					<Meteocon src={humidity} className="size-5" />
 					<span className="sr-only">Humidité</span>
 					<Measure measurement={sensor.humidity} decimals={1} />
 				</p>
