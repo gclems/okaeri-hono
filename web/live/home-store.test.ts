@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { LightBulb } from "#shared/devices.ts";
-import { applyMessage, useHomeStore } from "./home-store.ts";
+import { applyMessage, selectCanCommand, useHomeStore } from "./home-store.ts";
 
 const bulb = (id: string, isOn: boolean | null = true): LightBulb => ({
 	type: "light_bulb",
@@ -66,4 +66,14 @@ it("keeps the last state while Home Assistant is away", () => {
 	expect(applyMessage(initial, { type: "rooms.updated", rooms: [] })).toEqual({
 		rooms: [],
 	});
+});
+
+it("accepts commands only when both links work", () => {
+	const ready = { ...initial, link: "open" as const };
+	expect(selectCanCommand(ready)).toBe(true);
+	expect(selectCanCommand({ ...ready, link: "lost" })).toBe(false);
+	expect(selectCanCommand({ ...ready, isLoaded: false })).toBe(false);
+	expect(selectCanCommand({ ...ready, isHomeAssistantConnected: false })).toBe(
+		false,
+	);
 });

@@ -13,6 +13,14 @@ export type HomeStore = {
 	devices: ReadonlyMap<string, Device>;
 };
 
+/** Without both links, a command would not leave, or its effect not be seen. */
+export const selectCanCommand = ({
+	link,
+	isLoaded,
+	isHomeAssistantConnected,
+}: HomeStore): boolean =>
+	link === "open" && isLoaded && isHomeAssistantConnected;
+
 /** What a message changes. Everything else keeps its identity. */
 export function applyMessage(
 	state: HomeStore,

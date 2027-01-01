@@ -1,6 +1,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { api, type Health } from "#shared/api.ts";
+import { type CommandOptions, createCommandRoutes } from "./commands.ts";
 import { createLiveHandler, type LiveOptions } from "./live.ts";
 
 export type AppOptions = {
@@ -10,6 +11,7 @@ export type AppOptions = {
 	checkDatabase: () => void;
 	homeAssistantHealth: () => Health["homeAssistant"];
 	live: Omit<LiveOptions, "buildId" | "onError">;
+	commands: CommandOptions;
 	onError: (message: string, error: unknown) => void;
 };
 
@@ -38,6 +40,8 @@ export function createApp(options: AppOptions): Hono {
 		}
 	});
 
+	// First, because it protects everything under /api (C1).
+	app.route("/", createCommandRoutes(options.commands));
 	app.get(
 		api.live.path,
 		createLiveHandler({ ...options.live, buildId: version, onError }),

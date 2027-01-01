@@ -4,6 +4,8 @@ import type { LightBulb } from "#shared/devices.ts";
 import {
 	countOn,
 	describeBulb,
+	describeTurnOffFailure,
+	isRoomOn,
 	selectBulbs,
 	selectLitRooms,
 } from "./lighting.ts";
@@ -88,3 +90,35 @@ it.each([
 		});
 	},
 );
+
+it("C8: shows no switch for a room that cannot be reached", () => {
+	const on = bulb("1", "salon", true);
+	const off = bulb("2", "salon", false);
+	const unknown = bulb("3", "salon", null);
+	expect(isRoomOn([unknown, unknown])).toBeNull();
+	// One unplugged bulb must not prevent from using the others.
+	expect(isRoomOn([off, unknown])).toBe(false);
+	expect(isRoomOn([on, off, unknown])).toBe(true);
+});
+
+it("names the rooms that are not known to be off", () => {
+	const { rooms } = home();
+	expect(
+		describeTurnOffFailure(
+			{
+				error: "unconfirmed",
+				rooms: [
+					{ roomId: "salon", error: "busy" },
+					{ roomId: "cave", error: "refused" },
+					{ roomId: "entree", error: "busy" },
+				],
+			},
+			rooms,
+		),
+	).toBe(
+		"Salon, Entrée : non envoyé, Home Assistant occupé. Cave : refusé par Home Assistant.",
+	);
+	expect(describeTurnOffFailure({ error: "disconnected" }, rooms)).toContain(
+		"rien n’a été envoyé",
+	);
+});

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { device } from "#shared/devices.ts";
+import { lightBulb } from "#shared/devices.ts";
 import type { HomeDevice } from "../../../../server/home/home-state.ts";
 import { createHomeState } from "../../../../server/home/home-state.ts";
 import { entity, hueDevice, stateOf } from "../create-home.ts";
@@ -16,7 +16,7 @@ function project(
 	home.setStates([stateOf(entityId, value, attributes)]);
 	const [bulb] = home.snapshot().devices;
 	// What the screens receive must be what they accept.
-	return bulb ? device.parse(bulb) : null;
+	return bulb ? lightBulb.parse(bulb) : null;
 }
 
 it("F3: describes a bulb with the ids of Home Assistant", () => {

@@ -1,14 +1,24 @@
-import { memo } from "react";
-import { Card, cn } from "shanty-ui";
+import { PowerOffIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { memo, useState } from "react";
+import { Button, Card, cn, Switch } from "shanty-ui";
 import { useShallow } from "zustand/react/shallow";
 import type { LightBulb, Room } from "#shared/devices.ts";
-import { useHomeStore } from "../../live/home-store.ts";
+import { selectCanCommand, useHomeStore } from "../../live/home-store.ts";
+import { sendCommand } from "../../live/send-command.ts";
+import { useCommand } from "../../live/use-command.ts";
+import { useFailureToast } from "../../live/use-failure-toast.ts";
+import lightBulb from "./light-bulb.webp";
 import {
 	countOn,
 	describeBulb,
+	describeTurnOffFailure,
+	isRoomOn,
 	selectBulbs,
 	selectLitRooms,
 } from "./lighting.ts";
+import { RoomDialog } from "./room-dialog.tsx";
+import { useRoomSwitch } from "./use-room-switch.ts";
 
 export function LightingCard({ className }: { className?: string }) {
 	const rooms = useHomeStore(useShallow(selectLitRooms));
@@ -17,7 +27,7 @@ export function LightingCard({ className }: { className?: string }) {
 			<Card.Header
 				title={
 					<>
-						<LightBulbIcon />
+						<img src={lightBulb} alt="" />
 						Éclairage
 					</>
 				}
@@ -33,6 +43,11 @@ export function LightingCard({ className }: { className?: string }) {
 					</ul>
 				)}
 			</Card.Body>
+			{rooms.length > 0 && (
+				<Card.Footer>
+					<TurnOffAll rooms={rooms} />
+				</Card.Footer>
+			)}
 		</Card>
 	);
 }
@@ -67,47 +82,60 @@ function NoRoom() {
 
 /** Rendered again only when this room or one of its bulbs changes. */
 const RoomLights = memo(function RoomLights({ room }: { room: Room }) {
+	const [isOpen, setIsOpen] = useState(false);
 	const bulbs = useHomeStore(useShallow(selectBulbs(room.id)));
-	const count = countOn(bulbs);
+	const isOn = isRoomOn(bulbs);
+	const { canSwitch, isPending, switchTo } = useRoomSwitch(room, isOn);
 	return (
-		<li className="space-y-1 pb-2">
-			<div className="flex items-center justify-between gap-x-3">
-				<h3 className="min-w-0 truncate">{room.name}</h3>
-				<RoomStatus count={count} />
-			</div>
-			{count !== 0 && (
-				<ul className="flex flex-wrap gap-x-3 gap-y-1">
-					{bulbs.map((bulb) => (
-						<Bulb key={bulb.id} bulb={bulb} />
-					))}
-				</ul>
+		<li className="flex items-center gap-x-3 pb-2">
+			<button
+				type="button"
+				className="min-w-0 flex-1 cursor-pointer rounded-md text-left outline-offset-4"
+				aria-haspopup="dialog"
+				onClick={() => setIsOpen(true)}
+			>
+				<span className="block truncate">{room.name}</span>
+				{countOn(bulbs) !== 0 && (
+					<span className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+						{bulbs.map((bulb) => (
+							<Bulb key={bulb.id} bulb={bulb} />
+						))}
+					</span>
+				)}
+			</button>
+			{isOn === null ? (
+				<span>
+					<span aria-hidden="true">–</span>
+					<span className="sr-only">état inconnu</span>
+				</span>
+			) : (
+				<Switch
+					aria-label={`Éclairage ${room.name}`}
+					aria-busy={isPending}
+					className={cn(
+						isPending && "animate-pulse motion-reduce:animate-none",
+					)}
+					checked={isOn}
+					disabled={!canSwitch}
+					readOnly={isPending}
+					onCheckedChange={switchTo}
+				/>
 			)}
+			<RoomDialog
+				room={room}
+				bulbs={bulbs}
+				isOpen={isOpen}
+				onOpenChange={setIsOpen}
+			/>
 		</li>
 	);
 });
-
-function RoomStatus({ count }: { count: number | null }) {
-	if (count === null) {
-		return (
-			<span>
-				<span aria-hidden="true">–</span>
-				<span className="sr-only">état inconnu</span>
-			</span>
-		);
-	}
-	if (count === 0) return <span className="text-sm">Éteint</span>;
-	return (
-		<span className="shrink-0 rounded-full border-2 border-primary bg-lighting px-2 text-sm text-db-outline">
-			{count} {count === 1 ? "allumée" : "allumées"}
-		</span>
-	);
-}
 
 function Bulb({ bulb }: { bulb: LightBulb }) {
 	const { isOn, color } = bulb.light;
 	const { short, full } = describeBulb(bulb);
 	return (
-		<li className="flex items-center gap-x-1" title={full}>
+		<span className="flex items-center gap-x-1" title={full}>
 			<span
 				className={cn(
 					"size-3.5 rounded-full border-2",
@@ -122,24 +150,33 @@ function Bulb({ bulb }: { bulb: LightBulb }) {
 				{short}
 			</span>
 			<span className="sr-only">{full}</span>
-		</li>
+		</span>
 	);
 }
 
-function LightBulbIcon() {
+function TurnOffAll({ rooms }: { rooms: Room[] }) {
+	const canCommand = useHomeStore(selectCanCommand);
+	const warn = useFailureToast();
+	const { isPending, send } = useCommand({
+		// Rooms go off one by one: only the answer ends the wait.
+		current: "",
+		onFailure: (failure) =>
+			warn(
+				"Tout n’est peut-être pas éteint",
+				describeTurnOffFailure(failure, rooms),
+			),
+	});
 	return (
-		<span className="flex size-10 items-center justify-center rounded-full border-3 border-primary bg-lighting">
-			<svg
-				viewBox="0 0 24 24"
-				className="size-6 fill-db-foreground stroke-db-outline"
-				strokeWidth="2"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M9 17c0-2.5-3-3.8-3-7.5a6 6 0 0 1 12 0c0 3.7-3 5-3 7.5Z" />
-				<path d="M10 21h4" />
-			</svg>
-		</span>
+		<Button
+			variant="light"
+			color="destructive"
+			className="h-10! w-full"
+			disabled={!canCommand || isPending}
+			focusableWhenDisabled
+			onClick={() => send(() => sendCommand("turnOffAllLights", null, {}))}
+		>
+			<HugeiconsIcon icon={PowerOffIcon} aria-hidden="true" />
+			{isPending ? "Extinction demandée…" : "Tout éteindre"}
+		</Button>
 	);
 }

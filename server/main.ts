@@ -21,6 +21,12 @@ const app = createApp({
 		connected: home.isConnected(),
 		...home.counts(),
 	}),
+	commands: {
+		home,
+		// Started after the server (F13). Until then, the home is not connected,
+		// and nothing is sent.
+		send: (command) => homeAssistant.send(command),
+	},
 	live: { home, stopping: stopping.signal },
 	onError: log.error,
 });

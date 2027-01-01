@@ -1,4 +1,5 @@
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
+import { Socket } from "node:net";
 import {
 	type Connection,
 	createConnection,
@@ -41,6 +42,7 @@ function openSocket(
 	const listeners = new AbortController();
 	const options = { signal: listeners.signal };
 	const failureCode = watchFailureCode(url, listeners.signal);
+	const networkSocket = watchNetworkSocket(url, listeners.signal);
 
 	return new Promise<HaWebSocket>((resolve, reject) => {
 		const fail = (error: unknown) => {
@@ -72,6 +74,8 @@ function openSocket(
 				const message = readHandshake(data);
 				if (message?.type === "auth_ok") {
 					const haVersion = message.ha_version ?? "";
+					const network = networkSocket();
+					if (network) networkSockets.set(socket, network);
 					resolve(Object.assign(socket, { haVersion }));
 				} else if (message?.type === "auth_invalid") {
 					fail(new RefusedTokenError());
@@ -108,6 +112,49 @@ function watchFailureCode(url: string, signal: AbortSignal): () => string {
 	subscribe(channel, onFailure);
 	signal.addEventListener("abort", () => unsubscribe(channel, onFailure));
 	return () => code;
+}
+
+const connected = z.object({
+	connectParams: z.object({ hostname: z.string(), port: z.string() }),
+	socket: z.instanceof(Socket),
+});
+
+/** What carries each WebSocket, which hides it. Node tells in the same way. */
+const networkSockets = new WeakMap<object, Socket>();
+
+function watchNetworkSocket(
+	url: string,
+	signal: AbortSignal,
+): () => Socket | null {
+	const channel = "undici:client:connected";
+	const { hostname, port } = new URL(url);
+	let network: Socket | null = null;
+	const onConnected = (message: unknown) => {
+		const { data } = connected.safeParse(message);
+		if (
+			data?.connectParams.hostname === hostname &&
+			data.connectParams.port === port
+		) {
+			network = data.socket;
+		}
+	};
+	subscribe(channel, onConnected);
+	signal.addEventListener("abort", () => unsubscribe(channel, onConnected));
+	return () => network;
+}
+
+/**
+ * Closes a connection, and drops what has not left yet. After a network cut, a
+ * normal close lets the system go on trying for minutes, and deliver a command
+ * long after it was given (F10). Node cannot do so for an encrypted connection,
+ * which is only closed.
+ */
+export function closeForGood(connection: Connection): void {
+	const network = connection.socket && networkSockets.get(connection.socket);
+	connection.close();
+	if (!network || network.destroyed) return;
+	if (network.constructor === Socket) network.resetAndDestroy();
+	else network.destroy();
 }
 
 function readHandshake(data: unknown): z.infer<typeof handshake> | null {
