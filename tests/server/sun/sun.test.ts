@@ -239,6 +239,75 @@ it.each([403, 429])("does not insist after a %i", async (status) => {
 });
 
 it.each([
+	["4:00 comes", "2027-01-16T02:59:55Z"],
+	["the clock is set", "2027-03-20T12:00:00Z"],
+])("waits as long after a refusal when %s", async (_, time) => {
+	const timings = { ...fast, refusedRetryMinMs: 400, retryMaxMs: 400 };
+	const tick = () => {
+		vi.setSystemTime(time);
+		vi.advanceTimersByTime(20_000);
+	};
+	respond = (_, response) => response.writeHead(429).end();
+	start({ timings });
+	await vi.waitFor(() => expect(log.error).toHaveBeenCalled());
+	tick();
+	await settle();
+	expect(requests).toHaveLength(1);
+	// The wait still ends by itself.
+	await vi.waitFor(() => expect(requests).toHaveLength(2), 2_000);
+});
+
+it("waits as long when 4:00 comes during the refused request", async () => {
+	let refuse = () => {};
+	respond = (_, response) => {
+		refuse = () => response.writeHead(403).end();
+	};
+	start({ timings: { ...fast, retryMaxMs: 60_000 } });
+	await vi.waitFor(() => expect(requests).toHaveLength(1));
+	vi.setSystemTime("2027-01-16T02:59:55Z");
+	vi.advanceTimersByTime(20_000);
+	refuse();
+	await vi.waitFor(() => expect(log.error).toHaveBeenCalledOnce());
+	await settle();
+	expect(requests).toHaveLength(1);
+});
+
+it("tries again at 4:00 after an ordinary failure", async () => {
+	respond = (_, response) => response.writeHead(500).end();
+	const slow = { ...fast, retryMinMs: 60_000, retryMaxMs: 60_000 };
+	const sun = start({ timings: slow });
+	await vi.waitFor(() => expect(log.error).toHaveBeenCalled());
+	respond = (date, response) => give(response, answerFor(date));
+	vi.setSystemTime("2027-01-16T02:59:55Z");
+	vi.advanceTimersByTime(20_000);
+	await vi.waitFor(() => expect(sun.phases()).toHaveLength(15));
+});
+
+it.each([
+	[
+		"never ends",
+		"TimeoutError",
+		(response: ServerResponse) => void response.write("{"),
+	],
+	[
+		"is cut",
+		"UND_ERR_SOCKET",
+		(response: ServerResponse) =>
+			void response.write("{", () => response.destroy()),
+	],
+])("tries no other day when a body %s", async (_, reason, answer) => {
+	respond = (_date, response) => answer(response.writeHead(200));
+	start({ timings: { ...fast, retryMinMs: 60_000, retryMaxMs: 60_000 } });
+	await vi.waitFor(() => expect(log.error).toHaveBeenCalled(), 2_000);
+	await settle();
+	expect(requests).toHaveLength(1);
+	expect(log.error).toHaveBeenCalledExactlyOnceWith(
+		"Sun phases not loaded, retrying",
+		`MET Norway is unreachable (${reason})`,
+	);
+});
+
+it.each([
 	["an unexpected answer", "{}"],
 	["something else than JSON", "<html>"],
 	[

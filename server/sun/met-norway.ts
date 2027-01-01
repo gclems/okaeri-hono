@@ -72,12 +72,13 @@ export function createMetNorway({
 			// The day in Paris. In UTC, one day could have two solar midnights.
 			offset: parisOffset(date),
 		});
+		const unreachable = (error: unknown) => {
+			throw new Error(`MET Norway is unreachable${describe(error)}`);
+		};
 		const response = await fetch(`${url}?${query}`, {
 			headers: { "User-Agent": userAgent, Accept: "application/json" },
 			signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
-		}).catch((error: unknown) => {
-			throw new Error(`MET Norway is unreachable${describe(error)}`);
-		});
+		}).catch(unreachable);
 		if (!response.ok) {
 			await response.body?.cancel();
 			const message = `MET Norway answered ${response.status}`;
@@ -85,7 +86,9 @@ export function createMetNorway({
 				? new RefusedError(message)
 				: new Error(message);
 		}
-		const result = answer.safeParse(await response.json().catch(() => null));
+		// The network can also fail here, which says nothing about this day.
+		const body = await response.text().catch(unreachable);
+		const result = answer.safeParse(parseJson(body));
 		if (!result.success) {
 			throw new UnreadableError(
 				`MET Norway sent an unexpected answer\n${z.prettifyError(result.error)}`,
@@ -112,6 +115,14 @@ export function createMetNorway({
 				: null,
 		};
 	};
+}
+
+function parseJson(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
 }
 
 /** The name of a time-out, or the code of a network failure. */

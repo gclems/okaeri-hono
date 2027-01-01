@@ -99,6 +99,8 @@ export function startSun({
 	}
 
 	let isDue = false;
+	/** MET Norway asked to wait: nothing shortens that. */
+	let isRefused = false;
 	let waiting = new AbortController();
 
 	async function run(): Promise<void> {
@@ -112,13 +114,13 @@ export function startSun({
 				// Said once, not at every attempt.
 				log.error("Sun phases not loaded, retrying", failure.message);
 			}
-			const isRefused = failure instanceof RefusedError;
+			isRefused = failure instanceof RefusedError;
 			if (!failure || isRefused !== lastFailure instanceof RefusedError) {
 				failures = 0;
 			}
 			lastFailure = failure;
 			if (failure) failures += 1;
-			if (isDue) continue;
+			if (isDue && !isRefused) continue;
 
 			waiting = new AbortController();
 			const signal = AbortSignal.any([stopping.signal, waiting.signal]);
@@ -142,7 +144,7 @@ export function startSun({
 	});
 	const stopDays = everyParisDay({ hour: CHECK_HOUR, now }, () => {
 		isDue = true;
-		waiting.abort();
+		if (!isRefused) waiting.abort();
 	});
 	void run();
 
