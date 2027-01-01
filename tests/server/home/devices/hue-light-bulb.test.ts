@@ -107,3 +107,15 @@ it("C8: a bulb whose state is missing is still there", () => {
 		{ id: "a", light: { isOn: null } },
 	]);
 });
+
+it.each(["Room", "Zone"])("does not count a Hue %s as a bulb", (model) => {
+	const home = createHomeState();
+	home.setDevices([hueDevice("group", { model }), hueDevice("a")]);
+	home.setEntities([entity("light.group", "group"), entity("light.a", "a")]);
+	// Without `is_hue_group`, which is absent from an unavailable group.
+	home.setStates([
+		stateOf("light.group", "unavailable"),
+		stateOf("light.a", "on"),
+	]);
+	expect(home.snapshot().devices.map(({ id }) => id)).toEqual(["a"]);
+});

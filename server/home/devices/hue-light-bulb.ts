@@ -6,9 +6,13 @@ const COLOR_MODES = ["xy", "hs", "rgb", "rgbw", "rgbww"];
 /** Shown for a bulb that gives its brightness but no color. */
 const DEFAULT_COLOR = "rgb(254, 206, 66)";
 
+/** Hue presents a whole room or zone as one more light: not a bulb to count. */
+const GROUP_MODELS = ["Room", "Zone"];
+
 export const hueLightBulb = defineDevice({
-	matches: ({ manufacturer }) =>
-		/philips|signify/.test(manufacturer?.toLowerCase() ?? ""),
+	matches: ({ manufacturer, model }) =>
+		/philips|signify/.test(manufacturer?.toLowerCase() ?? "") &&
+		!GROUP_MODELS.includes(model ?? ""),
 
 	project: (device, find) => {
 		const light = find.byDomain("light");
