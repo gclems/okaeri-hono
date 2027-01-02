@@ -14,6 +14,22 @@ export function slideAt(position: number, count: number): number {
 export const placeOf = (slide: number) => slide + 1;
 
 /**
+ * Where slides at rest belong: on the one that was asked for, even if the way to
+ * it was cut, or else on the nearest. `jump` is null when they are there already.
+ */
+export function settle(
+	position: number,
+	goal: number | null,
+	count: number,
+): { slide: number; jump: number | null } {
+	const slide = goal ?? slideAt(position, count);
+	const place = placeOf(slide);
+	// Browsers round to a fraction of a pixel.
+	const isThere = Math.abs(position - place) < 0.005;
+	return { slide, jump: isThere ? null : place };
+}
+
+/**
  * The shortest way to a slide, forward when both are as long. `from` differs
  * from the current position when a jump to the same picture avoids going back
  * through every slide.

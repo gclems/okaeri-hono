@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { planScroll, slideAt } from "./carousel-loop.ts";
+import { planScroll, settle, slideAt } from "./carousel-loop.ts";
 
 it("finds the slide in view, copies included", () => {
 	expect([0, 1, 2, 3, 4].map((place) => slideAt(place, 3))).toEqual([
@@ -37,4 +37,18 @@ it("never goes further than half the slides, nor out of the track", () => {
 			}
 		}
 	}
+});
+
+it.each([
+	["on a slide", 2, null, { slide: 1, jump: null }],
+	["a fraction of a pixel away", 2.001, null, { slide: 1, jump: null }],
+	["on the copy of the first one", 4, null, { slide: 0, jump: 1 }],
+	["on the copy of the last one", 0, null, { slide: 2, jump: 3 }],
+	["left between two slides", 1.95, null, { slide: 1, jump: 2 }],
+	["arrived where asked", 3, 2, { slide: 2, jump: null }],
+	["arrived on a copy", 4, 0, { slide: 0, jump: 1 }],
+	["cut on the way, by a new width", 1.11, 2, { slide: 2, jump: 3 }],
+	["never left", 1, 2, { slide: 2, jump: 3 }],
+])("at rest, shows one whole slide: %s", (_, position, goal, expected) => {
+	expect(settle(position, goal, 3)).toEqual(expected);
 });
