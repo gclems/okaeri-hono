@@ -5,6 +5,10 @@ import { checkHost, type HostOptions } from "./allowed-hosts.ts";
 import { type CommandOptions, createCommandRoutes } from "./commands.ts";
 import { createJournalHandler, type JournalOptions } from "./journal.ts";
 import { createLiveHandler, type LiveOptions } from "./live.ts";
+import {
+	createWifiQrCodeHandler,
+	type WifiQrCodeOptions,
+} from "./wifi-qr-code.ts";
 
 export type AppOptions = {
 	version: string;
@@ -15,6 +19,7 @@ export type AppOptions = {
 	live: Omit<LiveOptions, "buildId" | "onError">;
 	commands: CommandOptions;
 	journal: JournalOptions;
+	wifiQrCode: WifiQrCodeOptions;
 	hosts: HostOptions;
 	onError: (message: string, error: unknown) => void;
 };
@@ -54,6 +59,7 @@ export function createApp(options: AppOptions): Hono {
 		createLiveHandler({ ...options.live, buildId: version, onError }),
 	);
 	app.get(api.journal.path, createJournalHandler(options.journal));
+	app.get(api.wifiQrCode.path, createWifiQrCodeHandler(options.wifiQrCode));
 
 	// An unknown API call must never fall back to the page.
 	app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));

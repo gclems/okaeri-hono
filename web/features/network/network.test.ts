@@ -1,10 +1,11 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { formatNumber } from "../../ui/format.ts";
 import {
 	describePeriod,
 	formatAge,
 	missingRateMessage,
 	rateAgeInSeconds,
+	scheduleReturn,
 	toByteRate,
 } from "./network.ts";
 
@@ -55,4 +56,19 @@ it("writes ages and periods", () => {
 	expect(plain(formatAge(7_500))).toBe("2 h 05");
 	expect(describePeriod(59_999)).toBe("Moyennes sur moins d’une minute");
 	expect(plain(describePeriod(198_000))).toBe("Moyennes sur environ 3 min");
+});
+
+it("goes back to the rates after 2 minutes, unless it is cancelled", () => {
+	vi.useFakeTimers();
+	try {
+		const goBack = vi.fn();
+		scheduleReturn(goBack)();
+		scheduleReturn(goBack);
+		vi.advanceTimersByTime(119_999);
+		expect(goBack).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(240_000);
+		expect(goBack).toHaveBeenCalledOnce();
+	} finally {
+		vi.useRealTimers();
+	}
 });

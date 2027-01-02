@@ -50,6 +50,13 @@ describe("repository rules", () => {
 		expect(accepting).toEqual([join(root, "server/unifi/unifi-request.ts")]);
 	});
 
+	it("F7: only one file knows how QR codes are made", () => {
+		const users = sourceFiles().filter((file) =>
+			/from "qr(\/|")/.test(readFileSync(file, "utf8")),
+		);
+		expect(users).toEqual([join(root, "server/unifi/qr-code.ts")]);
+	});
+
 	it("nothing stops checking certificates for the whole process", () => {
 		const settings = [
 			"package.json",

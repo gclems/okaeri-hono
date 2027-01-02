@@ -1,4 +1,7 @@
-import { Card, cn } from "shanty-ui";
+import { ChartAverageIcon, QrCodeIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useEffect, useRef, useState } from "react";
+import { Button, Card, cn } from "shanty-ui";
 import { useHomeStore } from "../../live/home-store.ts";
 import { formatNumber } from "../../ui/format.ts";
 import { Measure } from "../../ui/measure.tsx";
@@ -9,11 +12,31 @@ import {
 	formatAge,
 	missingRateMessage,
 	rateAgeInSeconds,
+	scheduleReturn,
 	toByteRate,
 } from "./network.ts";
 import router from "./router.webp";
+import { WifiQrCode } from "./wifi-qr-code.tsx";
 
 export function NetworkCard() {
+	const isConfigured = useHomeStore(
+		(state) => state.network?.isConfigured ?? false,
+	);
+	const [isWifiShown, setIsWifiShown] = useState(false);
+	const toggle = useRef<HTMLButtonElement>(null);
+	const wifi = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (!isWifiShown) return;
+		return scheduleReturn(() => {
+			// What has the focus is about to disappear.
+			if (wifi.current?.contains(document.activeElement)) {
+				toggle.current?.focus();
+			}
+			setIsWifiShown(false);
+		});
+	}, [isWifiShown]);
+
 	return (
 		<Card>
 			<Card.Header
@@ -24,11 +47,39 @@ export function NetworkCard() {
 					</>
 				}
 			/>
+			{isConfigured && (
+				<Button
+					ref={toggle}
+					variant="ghost"
+					color="primary"
+					square
+					className="absolute top-5 right-4 text-foreground"
+					aria-label="QR code du Wi-Fi"
+					aria-pressed={isWifiShown}
+					onClick={() => setIsWifiShown(!isWifiShown)}
+				>
+					<HugeiconsIcon
+						icon={isWifiShown ? ChartAverageIcon : QrCodeIcon}
+						size="1.5rem"
+						aria-hidden="true"
+					/>
+				</Button>
+			)}
 			<Card.Body>
-				{/* The QR code of the Wi-Fi will be the second view. */}
 				<SlidingViews
-					current="rates"
-					views={[{ id: "rates", content: <Rates /> }]}
+					current={isWifiShown ? "wifi" : "rates"}
+					views={[
+						{ id: "rates", content: <Rates /> },
+						{
+							id: "wifi",
+							// Only then does the server read the passphrase.
+							content: isWifiShown && (
+								<div ref={wifi}>
+									<WifiQrCode onRetry={() => toggle.current?.focus()} />
+								</div>
+							),
+						},
+					]}
 				/>
 			</Card.Body>
 		</Card>

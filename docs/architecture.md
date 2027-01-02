@@ -132,15 +132,22 @@ Les événements de plus de 7 jours sont effacés au démarrage et chaque jour �
 
 ## Le réseau
 
-`unifi` lit le débit du routeur toutes les 2 secondes, une demande à la fois, et le pousse aux écrans. Sans `UNIFY_URL` ni `UNIFY_API_KEY`, il ne demande rien et la carte le dit.
+`unifi` lit le débit du routeur toutes les 2 secondes, une demande à la fois, et le pousse aux écrans. Sans `UNIFY_URL` ni `UNIFY_API_KEY`, il ne demande rien et la carte le dit. Si leur valeur est inutilisable, c'est pareil : Okaeri démarre et le signale une fois dans les logs, sans la valeur.
 
 - Le premier site et le premier appareil sont lus, comme dans Laravel. Si cet appareil ne donne pas de débit, le premier qui en donne un le remplace, pour 10 minutes au plus. Les identifiants sont gardés en mémoire, et cherchés à nouveau si la console ne les connaît plus.
 - Les 100 dernières mesures restent en mémoire, sans table (F11) : tous les écrans voient les mêmes moyennes. Après plus de 30 secondes sans mesure, elles repartent de zéro : une moyenne porte toujours sur une période sans trou.
 - Après un échec, le dernier débit reste affiché et son âge augmente. Les essais s'espacent jusqu'à une minute, et chaque erreur est dite une fois dans les logs.
 - Le serveur donne l'âge de la mesure, et non sa date : l'écran y ajoute le temps écoulé, sans se fier à son horloge.
-- La console signe elle-même son certificat. Il est accepté sans vérification, mais seulement par `unifi-request.ts` : un test interdit cette exception ailleurs. Okaeri ne peut donc pas reconnaître un appareil du réseau local qui se ferait passer pour la console. Les redirections ne sont pas suivies, pour que la clé ne parte pas vers une autre adresse.
+- La console signe elle-même son certificat. Il est accepté sans vérification, mais seulement par `unifi-request.ts` : un test interdit cette exception ailleurs. Okaeri ne peut donc pas reconnaître un appareil du réseau local qui se ferait passer pour la console. Les redirections ne sont pas suivies, pour que la clé ne parte pas vers une autre adresse. Une adresse `http://` est acceptée, comme dans Laravel, mais la clé circule alors en clair.
 
-Le nom et le mot de passe du Wi-Fi ne sont lus que sur demande. Ils ne sont ni gardés, ni écrits dans les logs, ni envoyés dans le flux. Aucune route ne les donne encore.
+Le nom et le mot de passe du Wi-Fi ne sont lus que sur demande. Ils ne sont ni gardés, ni écrits dans les logs, ni envoyés dans le flux. `GET /api/wifi/qr-code` les donne sous la forme d'une image SVG, dessinée par le serveur (`qr-code.ts`, seul à utiliser la bibliothèque `qr`) :
+
+- La page affiche l'image sans connaître le texte. Comme Okaeri n'a pas d'authentification (A1), quiconque peut ouvrir Okaeri peut lire ce code.
+- L'image n'est gardée nulle part (`no-store`), aucun autre site ne peut l'afficher, et elle n'exécute rien.
+- Les demandes proches partagent une même lecture, et deux lectures commencent à au moins 2 secondes d'écart.
+- Sans image, la réponse est `502` (refus ou console éteinte), `503` (UniFi non configuré, ou arrêt en cours) ou `504` (pas de réponse à temps).
+- La carte ne demande le code que lorsqu'on l'affiche, et revient au débit après 2 minutes.
+- Le logo occupe moins de place que dans Laravel : plus grand, il empêche de lire les codes longs.
 
 ## Un écran se connecte
 

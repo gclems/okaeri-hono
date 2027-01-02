@@ -6,7 +6,7 @@ import { createHomeState } from "../../server/home/home-state.ts";
 import { createApp } from "../../server/http/app.ts";
 import { noJournal } from "./journal/no-journal.ts";
 import { noSun } from "./sun/no-sun.ts";
-import { noNetwork } from "./unifi/no-network.ts";
+import { noNetwork, noWifiQrCode } from "./unifi/no-network.ts";
 
 let webRoot: string;
 
@@ -34,6 +34,7 @@ function app(checkDatabase = () => {}, onError = vi.fn()) {
 		homeAssistantHealth: () => homeAssistant,
 		commands: { home: createHomeState(), send: async () => "accepted" },
 		journal: { home: createHomeState(), journal: noJournal },
+		wifiQrCode: noWifiQrCode,
 		live: {
 			home: createHomeState(),
 			sun: noSun,

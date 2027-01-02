@@ -127,6 +127,18 @@ describe("the certificate", () => {
 	});
 });
 
+it("also reads a console without https", async () => {
+	const plain = new FakeUnifi({ isSecure: false });
+	await plain.start();
+	const { url } = plain;
+	expect(url).toMatch(/^http:/);
+	expect(await connect({ url }).readRate(signal)).toEqual(rate);
+	plain.stop();
+	expect(await failureOf(connect({ url }).readRate(signal))).toBe(
+		"UniFi is unreachable (ECONNREFUSED)",
+	);
+});
+
 describe("a failure", () => {
 	const answer =
 		(action: (response: ServerResponse) => void) =>
@@ -196,7 +208,7 @@ describe("a failure", () => {
 				r.writeHead(302, { Location: `${elsewhere.url}/sites` }).end(),
 			);
 			expect(await failureOf(connect().readRate(signal))).toBe(
-				"UniFi answered 302",
+				"UniFi answered 302, a redirect that is not followed: check UNIFY_URL",
 			);
 			expect(elsewhere.requests).toEqual([]);
 		} finally {

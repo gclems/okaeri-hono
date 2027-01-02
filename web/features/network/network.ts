@@ -15,6 +15,15 @@ export function toByteRate(bitsPerSecond: number): Measurement {
 	return { value, unit: UNITS[index] ?? null };
 }
 
+/** The code opens the Wi-Fi: it does not stay on a screen that is left alone. */
+export const RETURN_MS = 120_000;
+
+/** Goes back to the rates later. Returns how to cancel it. */
+export function scheduleReturn(goBack: () => void): () => void {
+	const timer = setTimeout(goBack, RETURN_MS);
+	return () => clearTimeout(timer);
+}
+
 /** Null when there is a rate to show. */
 export function missingRateMessage(
 	network: HomeStore["network"],

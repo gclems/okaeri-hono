@@ -33,7 +33,9 @@ Deux autres, facultatives mais inséparables, servent à la carte Réseau. Sans 
 | `UNIFY_URL`     | Adresse de la console UniFi, avec `https://` et un port s'il en faut un |
 | `UNIFY_API_KEY` | Clé d'API, créée dans UniFi Network. Elle reste dans le `.env`          |
 
-Ce sont les mêmes noms que dans la version Laravel. Une adresse invalide, ou une seule des deux variables, empêche le serveur de démarrer.
+Ce sont les mêmes noms que dans la version Laravel. Une adresse invalide, ou une seule des deux variables, n'empêche pas Okaeri de démarrer : la raison est dans les logs. `http://` est accepté, mais la clé circule alors en clair, et Okaeri ne suit pas une redirection vers `https://` : préférer `https://`.
+
+La même carte affiche un QR code pour rejoindre le Wi-Fi : toute personne qui peut ouvrir Okaeri peut le lire.
 
 ## Déploiement
 

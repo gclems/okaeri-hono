@@ -9,7 +9,7 @@ import {
 } from "../../../server/journal/journal-store.ts";
 import { createHome, hueDevice, stateOf } from "../home/create-home.ts";
 import { noSun } from "../sun/no-sun.ts";
-import { noNetwork } from "../unifi/no-network.ts";
+import { noNetwork, noWifiQrCode } from "../unifi/no-network.ts";
 import { LiveReader } from "./live-reader.ts";
 
 const AT = "2027-01-15T12:00:00.000Z";
@@ -57,6 +57,7 @@ function start() {
 		homeAssistantHealth: () => ({ connected: true, ...home.counts() }),
 		commands: { home, send: async () => "accepted" },
 		journal: { home, journal },
+		wifiQrCode: noWifiQrCode,
 		live: {
 			home,
 			sun: noSun,

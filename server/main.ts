@@ -12,6 +12,7 @@ import { startSun } from "./sun/sun.ts";
 import { createSunStore } from "./sun/sun-store.ts";
 import { startNetwork } from "./unifi/network.ts";
 import { createUnifiClient } from "./unifi/unifi-client.ts";
+import { createWifiQrCode } from "./unifi/wifi-qr-code.ts";
 import { createForecastStore } from "./weather/forecast-store.ts";
 import { startWeather } from "./weather/weather.ts";
 
@@ -37,6 +38,7 @@ const sun = startSun({
 	store: createSunStore(database.queries, roundPlace(config.metNorway.place)),
 	log,
 });
+if (config.unifiProblem) log.error("UniFi not used", config.unifiProblem);
 const unifi = config.unifi && createUnifiClient(config.unifi);
 const network = startNetwork({ readRate: unifi?.readRate ?? null, log });
 const journal = startJournal({
@@ -60,6 +62,11 @@ const app = createApp({
 		send: (command) => homeAssistant.send(command),
 	},
 	journal: { home, journal },
+	wifiQrCode: createWifiQrCode({
+		readAccess: unifi?.readWifiAccess ?? null,
+		stopping: stopping.signal,
+		log,
+	}),
 	hosts: {
 		allowed: config.allowedHosts,
 		onRefused: (host, isLast) => {

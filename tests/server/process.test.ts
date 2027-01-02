@@ -132,6 +132,31 @@ it("refuses to start with an invalid configuration", async () => {
 	expect(output.text).toContain("PORT");
 }, 10_000);
 
+it("starts without UniFi when its configuration cannot be used", async () => {
+	const port = await freePort();
+	const { child, output, exit } = start({
+		PORT: String(port),
+		UNIFY_URL: "private.example",
+		UNIFY_API_KEY: API_KEY,
+	});
+	try {
+		await expect
+			.poll(() => output.text, { timeout: 5_000 })
+			.toContain("Okaeri started");
+		const screen = await LiveReader.open(`http://localhost:${port}/api/live`);
+		await expect
+			.poll(() => screen.messages[0])
+			.toMatchObject({ network: { isConfigured: false, rate: null } });
+		screen.close();
+		expect(output.text.match(/UniFi/g)).toHaveLength(1);
+		expect(output.text).toContain("UNIFY_URL: expected");
+		expect(output.text).not.toMatch(/private\.example|invented/);
+	} finally {
+		child.kill("SIGTERM");
+		await exit;
+	}
+}, 10_000);
+
 describe("with Home Assistant", () => {
 	let fake: FakeHomeAssistant;
 
@@ -354,6 +379,10 @@ describe("with Home Assistant", () => {
 					type: "network.updated",
 					network: { rate: { download: 8_000_000 } },
 				});
+			const qrCode = await fetch(`http://localhost:${port}/api/wifi/qr-code`);
+			expect(qrCode.status).toBe(200);
+			expect(await qrCode.text()).toMatch(/^<svg/);
+			expect(JSON.stringify(screen.messages)).not.toMatch(/invent|WIFI:/);
 			screen.close();
 			// The next request will get no answer: it must not delay the stop.
 			unifi.requests = [];

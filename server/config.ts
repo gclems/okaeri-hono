@@ -28,26 +28,7 @@ const optional = <Schema extends z.ZodType>(schema: Schema) =>
 		schema,
 	);
 
-/**
- * Of the UniFi console. Always https: its key must not cross the network in
- * clear. The final slash goes, since paths follow.
- */
-const consoleUrl = z
-	.string()
-	.trim()
-	.refine((text) => {
-		const url = URL.parse(text);
-		return (
-			url?.protocol === "https:" &&
-			!url.username &&
-			!url.password &&
-			!/[?#\s]/.test(text)
-		);
-	}, "Expected https://, a host and an optional port")
-	.transform((text) => text.replace(/\/+$/, ""))
-	.optional();
-
-const knownVariables = z.object({
+const environment = z.object({
 	HOME_ASSISTANT_URL: z
 		.string()
 		.trim()
@@ -72,30 +53,26 @@ const knownVariables = z.object({
 	MET_NO_URL: optional(
 		z.url().default("https://api.met.no/weatherapi/sunrise/3.0/sun"),
 	),
-	// Same names as the Laravel version, for the same reason.
-	UNIFY_URL: optional(consoleUrl),
-	UNIFY_API_KEY: optional(
-		z
-			.string()
-			.trim()
-			.regex(/^[!-~]+$/, "Expected letters without accents nor spaces")
-			.optional(),
-	),
 });
 
-const environment = knownVariables.superRefine(
-	({ UNIFY_URL, UNIFY_API_KEY }, context) => {
-		if (!UNIFY_URL === !UNIFY_API_KEY) return;
-		const [missing, given] = UNIFY_URL
-			? ["UNIFY_API_KEY", "UNIFY_URL"]
-			: ["UNIFY_URL", "UNIFY_API_KEY"];
-		context.addIssue({
-			code: "custom",
-			path: [missing],
-			message: `Expected with ${given}, or neither of them`,
-		});
-	},
-);
+// Both as in the Laravel version, which shares them. Plain http is accepted too.
+const unifiUrl = z
+	.string()
+	.refine((text) => {
+		const url = URL.parse(text);
+		return (
+			/^https?:\/\//i.test(text) &&
+			url !== null &&
+			!url.username &&
+			!url.password &&
+			!/[?#\s]/.test(text)
+		);
+	})
+	// Paths follow.
+	.transform((text) => text.replace(/\/+$/, ""));
+
+/** What a header can hold. */
+const unifiKey = z.string().regex(/^[!-~]+$/);
 
 export type Config = {
 	homeAssistant: {
@@ -114,9 +91,37 @@ export type Config = {
 		/** Sensitive: never logged. */
 		place: { latitude: number; longitude: number };
 	};
-	/** Null when it is not used. Both are sensitive: never logged. */
+	/** Null when it cannot be used. Both are sensitive: never logged. */
 	unifi: { url: string; apiKey: string } | null;
+	/** Why UniFi is left out although something is set. Holds no value. */
+	unifiProblem: string | null;
 };
+
+/** Never fails: without UniFi, the rest of the home still works. */
+function readUnifi(
+	variables: Record<string, string | undefined>,
+): Pick<Config, "unifi" | "unifiProblem"> {
+	const without = (unifiProblem: string | null) => ({
+		unifi: null,
+		unifiProblem,
+	});
+	const address = variables.UNIFY_URL?.trim();
+	const key = variables.UNIFY_API_KEY?.trim();
+	if (!address && !key) return without(null);
+	if (!address) return without("UNIFY_API_KEY is set without UNIFY_URL");
+	if (!key) return without("UNIFY_URL is set without UNIFY_API_KEY");
+	const { data: url } = unifiUrl.safeParse(address);
+	if (!url) {
+		return without(
+			"UNIFY_URL: expected http:// or https://, a host and an optional port",
+		);
+	}
+	const { data: apiKey } = unifiKey.safeParse(key);
+	if (!apiKey) {
+		return without("UNIFY_API_KEY: expected no accents nor spaces");
+	}
+	return { unifi: { url, apiKey }, unifiProblem: null };
+}
 
 /** Reads the configuration, or fails with every invalid variable listed. */
 export function readConfig(
@@ -126,12 +131,8 @@ export function readConfig(
 	if (!result.success) {
 		throw new Error(`Invalid configuration\n${z.prettifyError(result.error)}`);
 	}
-	const {
-		HOME_ASSISTANT_SCHEME: scheme,
-		HOME_ASSISTANT_URL: address,
-		UNIFY_URL: unifiUrl,
-		UNIFY_API_KEY: unifiKey,
-	} = result.data;
+	const { HOME_ASSISTANT_SCHEME: scheme, HOME_ASSISTANT_URL: address } =
+		result.data;
 	return {
 		homeAssistant: {
 			url: `${scheme}://${address}/api/websocket`,
@@ -150,6 +151,6 @@ export function readConfig(
 				longitude: result.data.LONGITUDE,
 			},
 		},
-		unifi: unifiUrl && unifiKey ? { url: unifiUrl, apiKey: unifiKey } : null,
+		...readUnifi(variables),
 	};
 }

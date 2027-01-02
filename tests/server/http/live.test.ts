@@ -11,7 +11,7 @@ import {
 import { createHome, hueDevice, stateOf } from "../home/create-home.ts";
 import { noJournal } from "../journal/no-journal.ts";
 import { noSun } from "../sun/no-sun.ts";
-import { noNetwork } from "../unifi/no-network.ts";
+import { noNetwork, noWifiQrCode } from "../unifi/no-network.ts";
 import { LiveReader } from "./live-reader.ts";
 
 let home: ReturnType<typeof createHome>;
@@ -67,6 +67,7 @@ function createLiveApp(overrides: Partial<LiveOptions> = {}) {
 		}),
 		commands: { home, send: async () => "accepted" },
 		journal: { home, journal: noJournal },
+		wifiQrCode: noWifiQrCode,
 		live: {
 			home,
 			sun: noSun,

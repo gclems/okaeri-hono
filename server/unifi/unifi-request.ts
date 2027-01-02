@@ -1,6 +1,6 @@
 import { once } from "node:events";
-import type { IncomingMessage } from "node:http";
-import { request } from "node:https";
+import { type IncomingMessage, request as requestHttp } from "node:http";
+import { request as requestHttps } from "node:https";
 
 export type UnifiOptions = {
 	/** Of the console, without a final slash. */
@@ -26,6 +26,16 @@ export class UnifiAnswerError extends Error {
 	}
 }
 
+/** The console did not answer, or not to the end. */
+export class UnifiUnreachableError extends Error {
+	isTimeout: boolean;
+
+	constructor(reason: string, isTimeout: boolean) {
+		super(`UniFi is unreachable (${reason})`);
+		this.isTimeout = isTimeout;
+	}
+}
+
 /**
  * Asks the console, and nobody else: redirects are not followed, so that the key
  * never leaves for another host. No error tells the key nor the address.
@@ -41,14 +51,18 @@ export function createUnifiRequest({
 		signal: AbortSignal,
 	): Promise<string> {
 		signal.throwIfAborted();
-		const sent = request(`${url}/proxy/network/integrations/v1${path}`, {
+		const address = `${url}/proxy/network/integrations/v1${path}`;
+		const options = {
 			headers: { "X-API-Key": apiKey, Accept: "application/json" },
-			// The console signs its own certificate. Only this request accepts it: it
-			// has its own connection, which no other code can use.
-			rejectUnauthorized: false,
+			// A connection of its own, which no other code can use.
 			agent: false,
 			signal,
-		});
+		};
+		const isSecure = new URL(address).protocol === "https:";
+		const sent = isSecure
+			? // The console signs its own certificate: only this request accepts it.
+				requestHttps(address, { ...options, rejectUnauthorized: false })
+			: requestHttp(address, options);
 		let isLate = false;
 		const giveUp = () => {
 			isLate = true;
@@ -57,7 +71,9 @@ export function createUnifiRequest({
 		const connecting = setTimeout(giveUp, timeouts.connectMs);
 		const answering = setTimeout(giveUp, timeouts.totalMs);
 		sent.once("socket", (socket) =>
-			socket.once("secureConnect", () => clearTimeout(connecting)),
+			socket.once(isSecure ? "secureConnect" : "connect", () =>
+				clearTimeout(connecting),
+			),
 		);
 		// Once the answer has begun, reading it fails as well, and says enough.
 		sent.on("error", () => {});
@@ -65,9 +81,11 @@ export function createUnifiRequest({
 		try {
 			const [response] = (await once(sent, "response")) as [IncomingMessage];
 			if (response.statusCode !== 200) {
+				const { statusCode: status = 0 } = response;
+				const isRedirect = status >= 300 && status < 400;
 				throw new UnifiAnswerError(
-					`UniFi answered ${response.statusCode}`,
-					response.statusCode,
+					`UniFi answered ${status}${isRedirect ? ", a redirect that is not followed: check UNIFY_URL" : ""}`,
+					status,
 				);
 			}
 			const chunks: Buffer[] = [];
@@ -82,8 +100,10 @@ export function createUnifiRequest({
 			return Buffer.concat(chunks).toString();
 		} catch (error) {
 			if (error instanceof UnifiAnswerError) throw error;
-			const reason = isLate ? "TimeoutError" : codeOf(error);
-			throw new Error(`UniFi is unreachable (${reason})`);
+			throw new UnifiUnreachableError(
+				isLate ? "TimeoutError" : codeOf(error),
+				isLate,
+			);
 		} finally {
 			clearTimeout(connecting);
 			clearTimeout(answering);

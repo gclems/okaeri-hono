@@ -1,8 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import type { ServerResponse } from "node:http";
-import { createServer, type Server } from "node:https";
+import {
+	createServer as createHttpServer,
+	type RequestListener,
+	type Server,
+	type ServerResponse,
+} from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,15 +62,20 @@ export class FakeUnifi {
 	/** Answers instead of the console. Returns false to let it do so. */
 	intercept: (path: string, response: ServerResponse) => boolean = () => false;
 	#server: Server | undefined;
+	#isSecure: boolean;
+
+	constructor({ isSecure = true } = {}) {
+		this.#isSecure = isSecure;
+	}
 
 	get url(): string {
 		const address = this.#server?.address() as AddressInfo | undefined;
-		return `https://127.0.0.1:${address?.port}`;
+		return `${this.#isSecure ? "https" : "http"}://127.0.0.1:${address?.port}`;
 	}
 
 	async start(): Promise<void> {
 		let current = 0;
-		this.#server = createServer(createCertificate(), (request, response) => {
+		const listener: RequestListener = (request, response) => {
 			const path = (request.url ?? "").replace(ROOT, "");
 			this.requests.push(path);
 			current += 1;
@@ -81,7 +91,11 @@ export class FakeUnifi {
 			const body = request.url?.startsWith(ROOT) && this.#answer(path);
 			if (body) response.end(JSON.stringify(body));
 			else response.writeHead(404).end('{"statusCode":404}');
-		}).listen(0, "127.0.0.1");
+		};
+		this.#server = this.#isSecure
+			? createHttpsServer(createCertificate(), listener)
+			: createHttpServer(listener);
+		this.#server.listen(0, "127.0.0.1");
 		await once(this.#server, "listening");
 	}
 
