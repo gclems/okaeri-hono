@@ -12,6 +12,7 @@ import { useHomeStore } from "../../live/home-store.ts";
 import { selectDevices } from "../../live/select-devices.ts";
 import { formatNumber } from "../../ui/format.ts";
 import { Measure } from "../../ui/measure.tsx";
+import { RollingNumber } from "../../ui/rolling-number.tsx";
 import { Unknown } from "../../ui/unknown.tsx";
 import { type ChargeLevel, describeCharge, levelOf } from "./car.ts";
 import { CarMap } from "./car-map.tsx";
@@ -80,7 +81,16 @@ function CarDetails({ car }: { car: Car }) {
 			{remaining && (
 				<p className="flex items-center justify-between pl-5.5 text-xs">
 					<span className="font-semibold">Temps restant</span>
-					<span className="text-metric">{remaining}</span>
+					<span className="text-metric">
+						{car.remainingChargingMinutes === null ? (
+							remaining
+						) : (
+							<RollingNumber
+								value={car.remainingChargingMinutes}
+								text={remaining}
+							/>
+						)}
+					</span>
 				</p>
 			)}
 			<Separator className="my-2 bg-border/50" />
@@ -89,7 +99,7 @@ function CarDetails({ car }: { car: Car }) {
 					<HugeiconsIcon icon={RoadIcon} size="1rem" aria-hidden="true" />
 					Kilométrage
 				</span>
-				<Measure measurement={car.mileage} className="text-lg" />
+				<Measure measurement={car.mileage} isRolling className="text-lg" />
 			</p>
 			{car.isFlapOpen && (
 				<p
@@ -122,7 +132,7 @@ function Battery({ car: { battery, range, isCharging } }: { car: Car }) {
 				<p>
 					<span className="sr-only">Autonomie</span>
 					{range && <span className="text-metric text-lg">~</span>}
-					<Measure measurement={range} className="text-lg" />
+					<Measure measurement={range} isRolling className="text-lg" />
 				</p>
 			</div>
 			<div
@@ -137,6 +147,7 @@ function Battery({ car: { battery, range, isCharging } }: { car: Car }) {
 							battery > 0 &&
 							battery < 100 &&
 							"border-r-3 border-primary",
+						isCharging && "motion-safe:animate-charging-glow",
 					)}
 					style={{ width: `${battery ?? 0}%` }}
 				>

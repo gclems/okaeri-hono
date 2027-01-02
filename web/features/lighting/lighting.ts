@@ -42,18 +42,26 @@ const outcomes: Record<CommandFailure, string> = {
 	unconfirmed: "non confirmé",
 };
 
+/** In percents, 0 when it is off, null when it is not known. */
+export function brightnessOf({ light }: LightBulb): number | null {
+	if (light.isOn === false) return 0;
+	if (light.isOn === null || light.brightness === null) return null;
+	// A dimmed bulb is not an extinguished one.
+	return Math.max(1, Math.round(light.brightness * 100));
+}
+
 /** Short text of a bulb, and the full sentence for screen readers. */
-export function describeBulb({ name, light }: LightBulb): {
+export function describeBulb(bulb: LightBulb): {
 	short: string;
 	full: string;
 } {
+	const { name, light } = bulb;
+	const percentage = brightnessOf(bulb);
 	if (light.isOn === null) return { short: "–", full: `${name} : injoignable` };
 	if (!light.isOn) return { short: "0%", full: `${name} : éteinte` };
-	if (light.brightness === null) {
+	if (percentage === null) {
 		return { short: "–", full: `${name} : allumée, luminosité inconnue` };
 	}
-	// A dimmed bulb is not an extinguished one.
-	const percentage = Math.max(1, Math.round(light.brightness * 100));
 	return {
 		short: `${percentage}%`,
 		full: `${name} : allumée, ${percentage} %`,

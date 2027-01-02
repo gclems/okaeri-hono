@@ -2,6 +2,8 @@ import { DashboardSpeed01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import humidity from "@meteocons/svg/fill/humidity.svg";
 import thermometer from "@meteocons/svg/fill/thermometer.svg";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { useState } from "react";
 import { Card, cn } from "shanty-ui";
 import { useShallow } from "zustand/react/shallow";
@@ -29,13 +31,7 @@ export function ComfortCard({ className }: { className?: string }) {
 					<>
 						<img src={comfort} alt="" />
 						Confort
-						{/* Each slide also names its room, for screen readers. */}
-						<span
-							className="ml-auto min-w-0 truncate text-base font-normal text-foreground text-shadow-none"
-							aria-hidden="true"
-						>
-							{rooms[index]?.name}
-						</span>
+						<RoomName room={rooms[index]} />
 					</>
 				}
 			/>
@@ -56,6 +52,31 @@ export function ComfortCard({ className }: { className?: string }) {
 				)}
 			</Card.Body>
 		</Card>
+	);
+}
+
+/** Each slide also names its room, for screen readers. */
+function RoomName({ room }: { room: Room | undefined }) {
+	return (
+		<span
+			className="ml-auto grid min-w-0 grid-cols-1 justify-items-end text-base font-normal text-foreground text-shadow-none"
+			aria-hidden="true"
+		>
+			<AnimatePresence initial={false}>
+				{room && (
+					<m.span
+						key={room.id}
+						className="col-start-1 row-start-1 max-w-full truncate"
+						initial={{ opacity: 0, y: 8 }}
+						animate={{ opacity: 1, y: 0 }}
+						exit={{ opacity: 0, y: -8 }}
+						transition={{ duration: 0.3, ease: "easeOut" }}
+					>
+						{room.name}
+					</m.span>
+				)}
+			</AnimatePresence>
+		</span>
 	);
 }
 
@@ -88,6 +109,7 @@ function Climate({ sensor }: { sensor: ClimateSensor }) {
 				<Measure
 					measurement={sensor.temperature}
 					decimals={1}
+					isRolling
 					className={cn(
 						"text-2xl",
 						discomfort === "hot" && "text-temperature-excessive",
@@ -104,7 +126,7 @@ function Climate({ sensor }: { sensor: ClimateSensor }) {
 				<p className="flex items-center gap-x-1">
 					<Meteocon src={humidity} className="size-5" />
 					<span className="sr-only">Humidité</span>
-					<Measure measurement={sensor.humidity} decimals={1} />
+					<Measure measurement={sensor.humidity} decimals={1} isRolling />
 				</p>
 				<p className="flex items-center gap-x-1">
 					<HugeiconsIcon
@@ -113,7 +135,7 @@ function Climate({ sensor }: { sensor: ClimateSensor }) {
 						aria-hidden="true"
 					/>
 					<span className="sr-only">Pression</span>
-					<Measure measurement={sensor.pressure} />
+					<Measure measurement={sensor.pressure} isRolling />
 				</p>
 			</div>
 		</>
