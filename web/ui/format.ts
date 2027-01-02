@@ -6,6 +6,8 @@ export function formatNumber(value: number, decimals = 0): string {
 	return new Intl.NumberFormat("fr-FR", {
 		minimumFractionDigits: decimals,
 		maximumFractionDigits: decimals,
+		// Never "-0".
+		signDisplay: "negative",
 	}).format(value);
 }
 

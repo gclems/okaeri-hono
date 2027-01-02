@@ -33,6 +33,8 @@
 
 	--animate-blink: blink 2s step-end infinite;
 	--animate-charging: charging 1.5s ease-out infinite;
+	--animate-charging-glow: charging-glow 1.5s ease-in-out infinite;
+	--animate-arrival: arrival 0.3s cubic-bezier(0.25, 0.1, 0.35, 1);
 
 	--color-db-foreground: var(--db-foreground);
 	--color-db-outline: var(--db-outline);
@@ -164,6 +166,21 @@ body {
 	100% {
 		transform: translateX(800%);
 		opacity: 0;
+	}
+}
+
+/* The charged part itself, under the glint. */
+@keyframes charging-glow {
+	50% {
+		filter: brightness(1.05);
+	}
+}
+
+/* The page on load. Once over, no filter is left on it: one would keep a layer
+   in memory, and hold what is fixed to the screen. */
+@keyframes arrival {
+	from {
+		filter: blur(10px);
 	}
 }
 

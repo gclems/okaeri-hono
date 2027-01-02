@@ -1,11 +1,13 @@
 import humidity from "@meteocons/svg/fill/humidity.svg";
 import rain from "@meteocons/svg/fill/rain.svg";
 import windsock from "@meteocons/svg/fill/windsock.svg";
+import * as m from "motion/react-m";
 import { Card, cn } from "shanty-ui";
 import type { AlertLevel, Measurement, Weather } from "#shared/devices.ts";
 import { selectIsHomeKnown, useHomeStore } from "../../live/home-store.ts";
 import { Measure } from "../../ui/measure.tsx";
 import { Meteocon } from "../../ui/meteocon.tsx";
+import { Presence } from "../../ui/motion-settings.tsx";
 import { Clock } from "./clock.tsx";
 import { describeCondition } from "./conditions.ts";
 import cold from "./dinosaurs/cold.webp";
@@ -174,17 +176,22 @@ const dinosaurs: Record<Dinosaur, { image: string; className: string }> = {
 };
 
 function DinosaurPicture({ dinosaur }: { dinosaur: Dinosaur | null }) {
-	if (!dinosaur) return null;
-	const { image, className } = dinosaurs[dinosaur];
 	return (
-		<img
-			key={dinosaur}
-			src={image}
-			alt=""
-			className={cn(
-				"pointer-events-none absolute transition-opacity duration-2000 motion-reduce:transition-none starting:opacity-0",
-				className,
+		<Presence>
+			{dinosaur && (
+				<m.img
+					key={dinosaur}
+					src={dinosaurs[dinosaur].image}
+					alt=""
+					className={cn(
+						"pointer-events-none absolute",
+						dinosaurs[dinosaur].className,
+					)}
+					initial={{ opacity: 0 }}
+					animate={{ opacity: 1, transition: { duration: 2 } }}
+					exit={{ opacity: 0 }}
+				/>
 			)}
-		/>
+		</Presence>
 	);
 }

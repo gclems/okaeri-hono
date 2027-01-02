@@ -8,8 +8,10 @@ import { selectCanCommand, useHomeStore } from "../../live/home-store.ts";
 import { sendCommand } from "../../live/send-command.ts";
 import { useCommand } from "../../live/use-command.ts";
 import { useFailureToast } from "../../live/use-failure-toast.ts";
+import { AnimatedNumber } from "../../ui/animated-number.tsx";
 import lightBulb from "./light-bulb.webp";
 import {
+	brightnessOf,
 	describeBulb,
 	describeTurnOffFailure,
 	isRoomOn,
@@ -131,6 +133,7 @@ const RoomLights = memo(function RoomLights({ room }: { room: Room }) {
 function Bulb({ bulb, isAlone }: { bulb: LightBulb; isAlone: boolean }) {
 	const { isOn, color } = bulb.light;
 	const { short, full } = describeBulb(bulb);
+	const brightness = brightnessOf(bulb);
 	return (
 		<span
 			className={cn("flex items-center gap-x-1", isOn === null && "opacity-50")}
@@ -150,7 +153,13 @@ function Bulb({ bulb, isAlone }: { bulb: LightBulb; isAlone: boolean }) {
 			{/* The dash in place of the switch already says it for a lone bulb. */}
 			{!(isAlone && isOn === null) && (
 				<span className="text-metric text-xs" aria-hidden="true">
-					{short}
+					{brightness === null ? (
+						short
+					) : (
+						<>
+							<AnimatedNumber value={brightness} />%
+						</>
+					)}
 				</span>
 			)}
 			<span className="sr-only">{full}</span>

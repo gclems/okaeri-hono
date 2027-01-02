@@ -5,6 +5,8 @@ it("writes numbers in French", () => {
 	expect(formatNumber(12345)).toBe("12\u202f345");
 	expect(formatNumber(8167.493, 1)).toBe("8\u202f167,5");
 	expect(formatNumber(21, 1)).toBe("21,0");
+	expect(formatNumber(-4.96, 1)).toBe("-5,0");
+	expect(formatNumber(-0.04, 1)).toBe("0,0");
 });
 
 it.each([
