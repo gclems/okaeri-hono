@@ -29,10 +29,42 @@ export function toSlots(text: string): Slot[] {
 /** 1 when digits go up, -1 when they go down. */
 export type Direction = 1 | -1;
 
-export type Shown = { value: number; text: string; direction: Direction };
+/** `id` names the place, and `textId` what it holds: see `roll`. */
+export type ShownSlot = Slot & { id: number; textId: number };
 
-/** What to show next. The same object when nothing has to move. */
-export function roll(shown: Shown, value: number, text: string): Shown {
+export type Shown = {
+	value: number;
+	text: string;
+	direction: Direction;
+	slots: ShownSlot[];
+	/** The next id to give. */
+	nextId: number;
+};
+
+/** What to show first, at rest. */
+export const show = (value: number, text: string): Shown =>
+	roll({ value, text: "", direction: 1, slots: [], nextId: 0 }, value, text);
+
+/**
+ * What to show next. The same object when nothing has to move. What appears
+ * always gets a new id, even a digit that was there a moment ago: Motion can
+ * leave one invisible when it comes back while others are still leaving.
+ * `isStill` changes the digits in place, without any movement.
+ */
+export function roll(
+	shown: Shown,
+	value: number,
+	text: string,
+	isStill = false,
+): Shown {
 	if (text === shown.text) return shown;
-	return { value, text, direction: value < shown.value ? -1 : 1 };
+	let { nextId } = shown;
+	const slots = toSlots(text).map((slot): ShownSlot => {
+		const old = shown.slots.find(({ key }) => key === slot.key);
+		const id = old?.id ?? nextId++;
+		const isKept = old && (isStill || old.text === slot.text);
+		return { ...slot, id, textId: isKept ? old.textId : nextId++ };
+	});
+	const direction: Direction = value < shown.value ? -1 : 1;
+	return { value, text, direction, slots, nextId };
 }

@@ -1,11 +1,7 @@
-import {
-	animate,
-	useMotionValue,
-	useReducedMotion,
-	useTransform,
-} from "motion/react";
+import { animate, useMotionValue, useTransform } from "motion/react";
 import * as m from "motion/react-m";
 import { useEffect } from "react";
+import { useReducedMotion } from "./use-reduced-motion.ts";
 
 /**
  * A whole number that counts up or down to its new value. Screen readers would

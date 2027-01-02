@@ -1,13 +1,13 @@
 import humidity from "@meteocons/svg/fill/humidity.svg";
 import rain from "@meteocons/svg/fill/rain.svg";
 import windsock from "@meteocons/svg/fill/windsock.svg";
-import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { Card, cn } from "shanty-ui";
 import type { AlertLevel, Measurement, Weather } from "#shared/devices.ts";
 import { selectIsHomeKnown, useHomeStore } from "../../live/home-store.ts";
 import { Measure } from "../../ui/measure.tsx";
 import { Meteocon } from "../../ui/meteocon.tsx";
+import { Presence } from "../../ui/motion-settings.tsx";
 import { Clock } from "./clock.tsx";
 import { describeCondition } from "./conditions.ts";
 import cold from "./dinosaurs/cold.webp";
@@ -177,7 +177,7 @@ const dinosaurs: Record<Dinosaur, { image: string; className: string }> = {
 
 function DinosaurPicture({ dinosaur }: { dinosaur: Dinosaur | null }) {
 	return (
-		<AnimatePresence>
+		<Presence>
 			{dinosaur && (
 				<m.img
 					key={dinosaur}
@@ -192,6 +192,6 @@ function DinosaurPicture({ dinosaur }: { dinosaur: Dinosaur | null }) {
 					exit={{ opacity: 0 }}
 				/>
 			)}
-		</AnimatePresence>
+		</Presence>
 	);
 }

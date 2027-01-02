@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { roll, type Shown, toSlots } from "./rolling.ts";
+import { roll, type Shown, show, toSlots } from "./rolling.ts";
 
 /** Each place of the second text, with what it held in the first one. */
 const changes = (before: string, after: string) => {
@@ -122,16 +122,62 @@ it.each([
 });
 
 it("rolls up when the value grows, down when it drops", () => {
-	const shown: Shown = { value: -5, text: "-5", direction: 1 };
-	expect(roll(shown, -4, "-4")).toEqual({
-		value: -4,
-		text: "-4",
-		direction: 1,
-	});
-	expect(roll(shown, -6, "-6").direction).toBe(-1);
+	const shown = show(-5, "-5");
+	expect(roll(shown, -4, "-4")).toMatchObject({ text: "-4", direction: 1 });
+	expect(roll(shown, -6, "-6")).toMatchObject({ text: "-6", direction: -1 });
 });
 
 it("does not move for a change that is not written", () => {
-	const shown: Shown = { value: 21.37, text: "21,4", direction: -1 };
+	const shown = show(21.37, "21,4");
 	expect(roll(shown, 21.41, "21,4")).toBe(shown);
+});
+
+/** Ids of what each text shows: its places, and what they hold. */
+function idsAlong(texts: string[]): { places: number[]; held: number[] }[] {
+	let shown = show(0, texts[0] ?? "");
+	return texts.map((text, value) => {
+		shown = roll(shown, value, text);
+		return {
+			places: shown.slots.map(({ id }) => id),
+			held: shown.slots.map(({ textId }) => textId),
+		};
+	});
+}
+
+it.each([
+	[["20", "21", "22", "20"]],
+	[["20,1", "20,2", "20,3", "20,1"]],
+	[["9", "10", "9", "10", "9"]],
+	[["999", "1\u202f000", "999", "1\u202f000"]],
+	[["1\u00a0h\u00a000", "59\u00a0min", "1\u00a0h\u00a000"]],
+])("never brings back what has left: %j", (texts) => {
+	const steps = idsAlong(texts);
+	expect(steps.at(-1)).not.toEqual(steps[0]);
+	for (const kind of ["places", "held"] as const) {
+		const gone = new Set<number>();
+		steps.forEach((step, index) => {
+			expect(step[kind].filter((id) => gone.has(id))).toEqual([]);
+			expect(new Set(step[kind]).size).toBe(step[kind].length);
+			for (const id of steps[index - 1]?.[kind] ?? []) {
+				if (!step[kind].includes(id)) gone.add(id);
+			}
+		});
+	}
+});
+
+it("keeps what does not change", () => {
+	const before = show(20, "20");
+	const after = roll(before, 21, "21");
+	expect(after.slots[0]).toEqual(before.slots[0]);
+	expect(after.slots[1]?.id).toBe(before.slots[1]?.id);
+	expect(after.slots[1]?.textId).not.toBe(before.slots[1]?.textId);
+});
+
+it("changes digits in place when nothing may move", () => {
+	const before = show(20, "20");
+	const after = roll(before, 35, "35", true);
+	const idsOf = ({ slots }: Shown) =>
+		slots.map(({ id, textId }) => [id, textId]);
+	expect(after.slots.map(({ text }) => text)).toEqual(["3", "5"]);
+	expect(idsOf(after)).toEqual(idsOf(before));
 });

@@ -2,7 +2,6 @@ import { DashboardSpeed01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import humidity from "@meteocons/svg/fill/humidity.svg";
 import thermometer from "@meteocons/svg/fill/thermometer.svg";
-import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useState } from "react";
 import { Card, cn } from "shanty-ui";
@@ -13,6 +12,8 @@ import { selectDevicesIn, selectRoomsWith } from "../../live/select-devices.ts";
 import { Carousel } from "../../ui/carousel.tsx";
 import { Measure } from "../../ui/measure.tsx";
 import { Meteocon } from "../../ui/meteocon.tsx";
+import { Presence } from "../../ui/motion-settings.tsx";
+import { isPageHidden } from "../../ui/page-hidden.ts";
 import { findDiscomfort } from "./comfort.ts";
 import comfort from "./comfort.webp";
 
@@ -57,15 +58,24 @@ export function ComfortCard({ className }: { className?: string }) {
 
 /** Each slide also names its room, for screen readers. */
 function RoomName({ room }: { room: Room | undefined }) {
+	// A name that comes back is a new one: see `roll`, in rolling.ts.
+	const [shown, setShown] = useState({ roomId: room?.id, appearance: 0 });
+	if (room?.id !== shown.roomId) {
+		const isNew = !isPageHidden();
+		setShown({
+			roomId: room?.id,
+			appearance: shown.appearance + (isNew ? 1 : 0),
+		});
+	}
 	return (
 		<span
 			className="ml-auto grid min-w-0 grid-cols-1 justify-items-end text-base font-normal text-foreground text-shadow-none"
 			aria-hidden="true"
 		>
-			<AnimatePresence initial={false}>
+			<Presence initial={false}>
 				{room && (
 					<m.span
-						key={room.id}
+						key={shown.appearance}
 						className="col-start-1 row-start-1 max-w-full truncate"
 						initial={{ opacity: 0, y: 8 }}
 						animate={{ opacity: 1, y: 0 }}
@@ -75,7 +85,7 @@ function RoomName({ room }: { room: Room | undefined }) {
 						{room.name}
 					</m.span>
 				)}
-			</AnimatePresence>
+			</Presence>
 		</span>
 	);
 }

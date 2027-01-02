@@ -1,8 +1,10 @@
-import { AnimatePresence, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useState } from "react";
 import { cn } from "shanty-ui";
-import { type Direction, roll, toSlots } from "./rolling.ts";
+import { isPageHidden } from "./page-hidden.ts";
+import { type Direction, roll, show } from "./rolling.ts";
+import { useReducedMotion } from "./use-reduced-motion.ts";
 
 type Props = {
 	/** Only tells which way to roll. */
@@ -43,12 +45,8 @@ const drawn = "before:content-[attr(data-text)]";
  * `text-metric` gives. Show what is unknown with something else (C8).
  */
 export function RollingNumber({ value, text, separatorClassName }: Props) {
-	const [shown, setShown] = useState({
-		value,
-		text,
-		direction: 1 as Direction,
-	});
-	const next = roll(shown, value, text);
+	const [shown, setShown] = useState(() => show(value, text));
+	const next = roll(shown, value, text, isPageHidden());
 	if (next !== shown) setShown(next);
 	if (useReducedMotion()) return text;
 	return (
@@ -59,9 +57,9 @@ export function RollingNumber({ value, text, separatorClassName }: Props) {
 			</span>
 			<span className="flex" aria-hidden="true">
 				<AnimatePresence initial={false}>
-					{toSlots(next.text).map(({ key, text, isDigit }) => (
+					{next.slots.map(({ id, textId, text, isDigit }) => (
 						<m.span
-							key={key}
+							key={id}
 							className="grid overflow-hidden perspective-[8em]"
 							initial={folded}
 							animate={unfolded}
@@ -69,7 +67,11 @@ export function RollingNumber({ value, text, separatorClassName }: Props) {
 							transition={transition}
 						>
 							{isDigit ? (
-								<RollingDigit digit={text} direction={next.direction} />
+								<RollingDigit
+									id={textId}
+									digit={text}
+									direction={next.direction}
+								/>
 							) : (
 								<span
 									className={cn(
@@ -89,16 +91,18 @@ export function RollingNumber({ value, text, separatorClassName }: Props) {
 }
 
 function RollingDigit({
+	id,
 	digit,
 	direction,
 }: {
+	id: number;
 	digit: string;
 	direction: Direction;
 }) {
 	return (
 		<AnimatePresence initial={false} custom={direction}>
 			<m.span
-				key={digit}
+				key={id}
 				className={cn(drawn, "col-start-1 row-start-1 backface-hidden")}
 				data-text={digit}
 				custom={direction}
