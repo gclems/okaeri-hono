@@ -1,13 +1,24 @@
 import { PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { cn } from "shanty-ui";
+import { placeOf, planScroll, slideAt } from "./carousel-loop.ts";
 
 const AUTOPLAY_DELAY_MS = 5_000;
+/** Without a scroll event for this long, the slides are at rest. */
+const REST_DELAY_MS = 100;
+
+type Slide = { id: string; name: string; content: ReactNode };
 
 type Props = {
 	label: string;
-	slides: { id: string; name: string; content: ReactNode }[];
+	slides: Slide[];
 	/** Position of the slide in view. */
 	index: number;
 	onIndexChange: (index: number) => void;
@@ -16,6 +27,7 @@ type Props = {
 /**
  * Slides that scroll on their own, by touch, or with the buttons below. Nothing
  * moves while a pointer or the keyboard is on it, or when motion is unwanted.
+ * The first slide follows the last one: see carousel-loop.ts.
  */
 export function Carousel({ label, slides, index, onIndexChange }: Props) {
 	const track = useRef<HTMLUListElement>(null);
@@ -23,14 +35,71 @@ export function Carousel({ label, slides, index, onIndexChange }: Props) {
 	const [isPointed, setIsPointed] = useState(false);
 	const [isFocused, setIsFocused] = useState(false);
 	const count = slides.length;
+	const isLoop = count > 1;
+	/** Slide that the buttons or the timer are going to. */
+	const goal = useRef<number | null>(null);
+	const restTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(restTimer.current), []);
 
-	const isStill = count < 2 || isPaused || isPointed || isFocused;
+	// The same slide stays in view when others come, go or change places.
+	const order = slides.map(({ id }) => id).join();
+	const shownId = useRef(slides[index]?.id);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only when slides come, go or move.
+	useLayoutEffect(() => {
+		const same = slides.findIndex(({ id }) => id === shownId.current);
+		const slide = same < 0 ? index : same;
+		goal.current = null;
+		if (isLoop) jumpTo(track.current, placeOf(slide));
+		if (slide !== index) onIndexChange(slide);
+	}, [order]);
+	useEffect(() => {
+		shownId.current = slides[index]?.id;
+	});
+
+	const showSlide = (slide: number) => {
+		if (!track.current || slide === index) return;
+		const { from, to } = planScroll(positionOf(track.current), slide, count);
+		if (from !== positionOf(track.current)) jumpTo(track.current, from);
+		goal.current = slide;
+		onIndexChange(slide);
+		track.current.scrollTo({ left: to * widthOf(track.current) });
+	};
+
+	const handleScroll = () => {
+		if (!isLoop || !track.current || widthOf(track.current) === 0) return;
+		// The slides on the way to the goal are not shown one by one.
+		if (goal.current === null) {
+			onIndexChange(slideAt(positionOf(track.current), count));
+		}
+		clearTimeout(restTimer.current);
+		restTimer.current = setTimeout(handleRest, REST_DELAY_MS);
+	};
+
+	/** Leaves a copy for the slide itself, which looks the same. */
+	const handleRest = () => {
+		if (!track.current) return;
+		const position = positionOf(track.current);
+		const place = Math.round(position);
+		const slide = slideAt(position, count);
+		// Held between two slides, or about to leave for the goal.
+		if (Math.abs(position - place) > 0.02) return;
+		if (goal.current !== null && goal.current !== slide) return;
+		goal.current = null;
+		if (place !== placeOf(slide)) jumpTo(track.current, placeOf(slide));
+	};
+
+	const releaseGoal = () => {
+		goal.current = null;
+	};
+
+	const isStill = !isLoop || isPaused || isPointed || isFocused;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `showSlide` only depends on these.
 	useEffect(() => {
 		if (isStill || matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			return;
 		}
 		const timer = setTimeout(
-			() => scrollToSlide(track.current, (index + 1) % count),
+			() => showSlide((index + 1) % count),
 			AUTOPLAY_DELAY_MS,
 		);
 		return () => clearTimeout(timer);
@@ -48,19 +117,20 @@ export function Carousel({ label, slides, index, onIndexChange }: Props) {
 			<ul
 				ref={track}
 				className="flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden scroll-smooth scrollbar-none motion-reduce:scroll-auto"
-				onScroll={({ currentTarget: { scrollLeft, clientWidth } }) => {
-					if (clientWidth > 0) {
-						onIndexChange(Math.round(scrollLeft / clientWidth));
-					}
-				}}
+				onScroll={handleScroll}
+				onPointerDown={releaseGoal}
+				onWheel={releaseGoal}
+				onKeyDown={releaseGoal}
 			>
+				{isLoop && <Copy slide={slides.at(-1)} />}
 				{slides.map(({ id, content }) => (
-					<li key={id} className="w-full shrink-0 snap-center snap-always">
+					<li key={id} className={slideClassName}>
 						{content}
 					</li>
 				))}
+				{isLoop && <Copy slide={slides[0]} />}
 			</ul>
-			{count > 1 && (
+			{isLoop && (
 				<div className="mt-4 flex flex-wrap items-center justify-center">
 					{slides.map(({ id, name }, position) => (
 						<button
@@ -69,7 +139,7 @@ export function Carousel({ label, slides, index, onIndexChange }: Props) {
 							className="cursor-pointer rounded-full p-1.5"
 							aria-label={`Afficher ${name}`}
 							aria-current={position === index}
-							onClick={() => scrollToSlide(track.current, position)}
+							onClick={() => showSlide(position)}
 						>
 							<span
 								className={cn(
@@ -99,6 +169,22 @@ export function Carousel({ label, slides, index, onIndexChange }: Props) {
 	);
 }
 
-function scrollToSlide(track: HTMLElement | null, position: number): void {
-	track?.scrollTo({ left: position * track.clientWidth });
+const slideClassName = "w-full shrink-0 snap-center snap-always";
+
+/** Only to be seen while it passes: it can be neither read nor reached. */
+function Copy({ slide }: { slide: Slide | undefined }) {
+	return (
+		<li className={slideClassName} inert aria-hidden="true">
+			{slide?.content}
+		</li>
+	);
+}
+
+/** Exact, unlike `clientWidth`, whose rounding would add up. */
+const widthOf = (track: HTMLElement) => track.getBoundingClientRect().width;
+
+const positionOf = (track: HTMLElement) => track.scrollLeft / widthOf(track);
+
+function jumpTo(track: HTMLElement | null, position: number): void {
+	track?.scrollTo({ left: position * widthOf(track), behavior: "instant" });
 }
