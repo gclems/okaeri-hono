@@ -11,7 +11,8 @@ export type UplinkRate = { download: number; upload: number };
 
 const list = z.object({ data: z.array(z.object({ id: z.string().min(1) })) });
 
-const bitRate = z.number().nonnegative().nullish();
+/** Bounded: an endless average would make the screens refuse the whole home. */
+const bitRate = z.number().nonnegative().max(Number.MAX_SAFE_INTEGER).nullish();
 const statistics = z.object({
 	uplink: z.object({ rxRateBps: bitRate, txRateBps: bitRate }).nullish(),
 });
@@ -135,7 +136,12 @@ export function createUnifiClient(options: UnifiOptions) {
 			withIds(async () => {
 				const site = await findSite(signal);
 				if (uplink && performance.now() < uplink.until) {
-					const rate = await readUplink(site, uplink.id, signal);
+					const rate = await readUplink(site, uplink.id, signal).catch(
+						(error: unknown) => {
+							if (isAboutDevice(error)) return null;
+							throw error;
+						},
+					);
 					if (rate) return rate;
 				}
 				uplink = null;
@@ -160,9 +166,11 @@ export function createUnifiClient(options: UnifiOptions) {
 					broadcast,
 					signal,
 				);
-				const passphrase = security?.passphrase || null;
+				// It may still hold a passphrase from before it was open.
+				const isOpen = security?.type?.toUpperCase() === "OPEN";
+				const passphrase = isOpen ? null : security?.passphrase || null;
 				// A code that says "open" would not open a protected network.
-				if (!passphrase && security?.type?.toUpperCase() !== "OPEN") {
+				if (!passphrase && !isOpen) {
 					throw new UnifiAnswerError("The Wi-Fi network has no passphrase");
 				}
 				return { name, passphrase, isHidden: hideName ?? false };

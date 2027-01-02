@@ -60,6 +60,7 @@ describe("the rate of the router", () => {
 		["nothing", undefined],
 		["an empty uplink", null],
 		["only one rate", { rxRateBps: 12 }],
+		["an impossible rate", { rxRateBps: 1e308, txRateBps: 1 }],
 		["something unreadable", { rxRateBps: "fast", txRateBps: 1 }],
 	])(
 		"is the one of the next device when the first gives %s",
@@ -111,7 +112,27 @@ describe("the rate of the router", () => {
 		fake.requests = [];
 		fake.sites = [];
 		expect(await failureOf(readRate(signal))).toBe("UniFi has no site");
-		expect(fake.requests).toHaveLength(2);
+		expect(fake.requests).toEqual([
+			statistics("router-3", "site-2"),
+			"/sites/site-2/devices",
+			"/sites",
+		]);
+	});
+
+	it.each([
+		["refuses", (r: ServerResponse) => r.writeHead(409).end()],
+		["cannot be read", (r: ServerResponse) => r.end("{]")],
+	])("moves on when only the remembered device %s", async (_, action) => {
+		fake.devices = ["router", "switch"];
+		fake.uplinks.switch = other;
+		const { readRate } = connect();
+		expect(await readRate(signal)).toEqual(rate);
+		fake.intercept = (path, response) => {
+			if (path !== statistics("router")) return false;
+			action(response);
+			return true;
+		};
+		expect(await readRate(signal)).toEqual({ download: 16, upload: 8 });
 	});
 });
 
@@ -176,6 +197,20 @@ describe("a failure", () => {
 			"UniFi is unreachable (TimeoutError)",
 		);
 		silent.close();
+	});
+
+	it("is not stuck after an answer that Node drops without a word", async () => {
+		const { readRate } = connect();
+		fake.intercept = answer((r) => {
+			r.socket?.end(
+				"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: other\r\n\r\n",
+			);
+		});
+		expect(await failureOf(readRate(signal))).toBe(
+			"UniFi is unreachable (no answer)",
+		);
+		fake.intercept = () => false;
+		expect(await readRate(signal)).toEqual(rate);
 	});
 
 	it("notices a cut answer, and a console that is off", async () => {
@@ -260,8 +295,10 @@ describe("the access to the Wi-Fi", () => {
 		expect(await readWifiAccess(signal)).toMatchObject({ isHidden: false });
 	});
 
-	it("has no passphrase for an open network", async () => {
-		const open = { type: "OPEN" };
+	it.each([
+		["nothing else", { type: "OPEN" }],
+		["an old passphrase", { type: "OPEN", passphrase: "invented" }],
+	])("has no passphrase for an open network with %s", async (_, open) => {
 		fake.broadcasts = [
 			{ id: "wifi-1", name: "Ouvert", securityConfiguration: open },
 		];

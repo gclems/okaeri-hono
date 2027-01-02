@@ -63,11 +63,12 @@ export function createUnifiRequest({
 			? // The console signs its own certificate: only this request accepts it.
 				requestHttps(address, { ...options, rejectUnauthorized: false })
 			: requestHttp(address, options);
-		let isLate = false;
-		const giveUp = () => {
-			isLate = true;
-			sent.destroy();
-		};
+		// Settles the request whatever Node emits: waiting for ever would hold back
+		// all the next ones.
+		const { promise: failure, reject: fail } = Promise.withResolvers<never>();
+		// Nobody listens anymore once the answer is read.
+		failure.catch(() => {});
+		const giveUp = () => fail(new UnifiUnreachableError("TimeoutError", true));
 		const connecting = setTimeout(giveUp, timeouts.connectMs);
 		const answering = setTimeout(giveUp, timeouts.totalMs);
 		sent.once("socket", (socket) =>
@@ -75,10 +76,18 @@ export function createUnifiRequest({
 				clearTimeout(connecting),
 			),
 		);
-		// Once the answer has begun, reading it fails as well, and says enough.
-		sent.on("error", () => {});
+		let hasAnswered = false;
+		sent.once("response", () => {
+			hasAnswered = true;
+		});
+		sent.on("error", fail);
+		// Alone after a status such as 101. Later than the errors, which say more.
+		sent.on("close", () => {
+			if (!hasAnswered) fail(new UnifiUnreachableError("no answer", false));
+		});
 		sent.end();
-		try {
+
+		async function read(): Promise<string> {
 			const [response] = (await once(sent, "response")) as [IncomingMessage];
 			if (response.statusCode !== 200) {
 				const { statusCode: status = 0 } = response;
@@ -98,12 +107,15 @@ export function createUnifiRequest({
 				chunks.push(chunk);
 			}
 			return Buffer.concat(chunks).toString();
+		}
+
+		try {
+			return await Promise.race([read(), failure]);
 		} catch (error) {
-			if (error instanceof UnifiAnswerError) throw error;
-			throw new UnifiUnreachableError(
-				isLate ? "TimeoutError" : codeOf(error),
-				isLate,
-			);
+			const isKnown =
+				error instanceof UnifiAnswerError ||
+				error instanceof UnifiUnreachableError;
+			throw isKnown ? error : new UnifiUnreachableError(codeOf(error), false);
 		} finally {
 			clearTimeout(connecting);
 			clearTimeout(answering);
