@@ -10,6 +10,7 @@ import {
 } from "../../../server/http/server.ts";
 import { noJournal } from "../journal/no-journal.ts";
 import { noSun } from "../sun/no-sun.ts";
+import { noNetwork, noWifiQrCode } from "../unifi/no-network.ts";
 
 const allowed = ["okaeri.example.org"];
 
@@ -100,9 +101,11 @@ function createTestApp() {
 		}),
 		commands: { home, send: async () => "accepted" },
 		journal: { home, journal: noJournal },
+		wifiQrCode: noWifiQrCode,
 		live: {
 			home,
 			sun: noSun,
+			network: noNetwork,
 			journal: noJournal,
 			stopping: new AbortController().signal,
 		},

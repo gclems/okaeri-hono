@@ -116,6 +116,8 @@ export type HomeOptions = {
 	definitions?: DeviceDefinition[];
 	/** Told once when a device starts to fail, not at every state (C6). */
 	onDeviceError?: (deviceId: string, error: unknown) => void;
+	/** The same for its journal: the device is still displayed. */
+	onJournalError?: (deviceId: string, error: unknown) => void;
 };
 
 /**
@@ -125,6 +127,7 @@ export type HomeOptions = {
 export function createHomeState({
 	definitions = knownDevices,
 	onDeviceError = () => {},
+	onJournalError = () => {},
 }: HomeOptions = {}) {
 	let isConnected = false;
 	let rooms: Map<string, Room> | null = null;
@@ -159,10 +162,11 @@ export function createHomeState({
 	/** Said once, until it works again (C6). */
 	function report(
 		failing: Set<string>,
+		tell: (deviceId: string, error: unknown) => void,
 		deviceId: string,
 		error: unknown,
 	): void {
-		if (!failing.has(deviceId)) onDeviceError(deviceId, error);
+		if (!failing.has(deviceId)) tell(deviceId, error);
 		failing.add(deviceId);
 	}
 
@@ -188,7 +192,7 @@ export function createHomeState({
 			}
 			failingDevices.delete(deviceId);
 		} catch (error) {
-			report(failingDevices, deviceId, error);
+			report(failingDevices, onDeviceError, deviceId, error);
 		}
 		return null;
 	}
@@ -207,7 +211,7 @@ export function createHomeState({
 			for (const listener of journalListeners) listener(journaled);
 			failingJournals.delete(deviceId);
 		} catch (error) {
-			report(failingJournals, deviceId, error);
+			report(failingJournals, onJournalError, deviceId, error);
 		}
 	}
 

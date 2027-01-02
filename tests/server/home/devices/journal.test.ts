@@ -193,6 +193,7 @@ it("T2: ignores a device that Okaeri does not recognize, and T3 the helpers", ()
 });
 
 it("C6: what fails for the journal is said once, and stays on screen", () => {
+	const onJournalError = vi.fn();
 	const onDeviceError = vi.fn();
 	const fragile = defineDevice({
 		...hueSwitch,
@@ -208,9 +209,11 @@ it("C6: what fails for the journal is said once, and stays on screen", () => {
 	const { home, heard } = listen(samples.dimmer, {
 		definitions: [fragile],
 		onDeviceError,
+		onJournalError,
 	});
 	home.setState(stateOf("sensor.variateur_batterie", "17"));
 	expect(heard).toEqual([]);
-	expect(onDeviceError).toHaveBeenCalledOnce();
+	expect(onJournalError).toHaveBeenCalledOnce();
+	expect(onDeviceError).not.toHaveBeenCalled();
 	expect(home.snapshot().devices).toMatchObject([{ battery: 17 }]);
 });

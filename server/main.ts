@@ -10,6 +10,9 @@ import { log } from "./lib/log.ts";
 import { createMetNorway, roundPlace } from "./sun/met-norway.ts";
 import { startSun } from "./sun/sun.ts";
 import { createSunStore } from "./sun/sun-store.ts";
+import { startNetwork } from "./unifi/network.ts";
+import { createUnifiClient } from "./unifi/unifi-client.ts";
+import { createWifiQrCode } from "./unifi/wifi-qr-code.ts";
 import { createForecastStore } from "./weather/forecast-store.ts";
 import { startWeather } from "./weather/weather.ts";
 
@@ -18,6 +21,8 @@ const database = openDatabase(config.databasePath);
 const home = createHomeState({
 	onDeviceError: (deviceId, error) =>
 		log.error("Device left out", error, { deviceId }),
+	onJournalError: (deviceId, error) =>
+		log.error("Device not followed by the journal", error, { deviceId }),
 });
 // Before the server, so that the first screen gets what the database remembers.
 const stopWeather = startWeather({
@@ -33,6 +38,9 @@ const sun = startSun({
 	store: createSunStore(database.queries, roundPlace(config.metNorway.place)),
 	log,
 });
+if (config.unifiProblem) log.error("UniFi not used", config.unifiProblem);
+const unifi = config.unifi && createUnifiClient(config.unifi);
+const network = startNetwork({ readRate: unifi?.readRate ?? null, log });
 const journal = startJournal({
 	home,
 	store: createJournalStore(database.queries),
@@ -54,6 +62,11 @@ const app = createApp({
 		send: (command) => homeAssistant.send(command),
 	},
 	journal: { home, journal },
+	wifiQrCode: createWifiQrCode({
+		readAccess: unifi?.readWifiAccess ?? null,
+		stopping: stopping.signal,
+		log,
+	}),
 	hosts: {
 		allowed: config.allowedHosts,
 		onRefused: (host, isLast) => {
@@ -67,7 +80,7 @@ const app = createApp({
 			}
 		},
 	},
-	live: { home, sun, journal, stopping: stopping.signal },
+	live: { home, sun, network, journal, stopping: stopping.signal },
 	onError: log.error,
 });
 const server = await startServer(app, config.port);
@@ -87,6 +100,7 @@ async function stop(signal: string): Promise<void> {
 	stopping.abort();
 	stopWeather();
 	sun.stop();
+	network.stop();
 	await Promise.all([server.stop(), homeAssistant.stop()]);
 	// Last, so that it saves what was still received.
 	journal.stop();

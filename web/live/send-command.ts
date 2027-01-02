@@ -6,7 +6,7 @@ import {
 	commandError,
 } from "#shared/api.ts";
 
-type CommandName = Exclude<keyof typeof api, "live" | "journal">;
+type CommandName = Exclude<keyof typeof api, "live" | "journal" | "wifiQrCode">;
 type Body<Name extends CommandName> = z.input<(typeof api)[Name]["body"]>;
 
 /** Longer than the server takes to give up, waiting and answer included. */

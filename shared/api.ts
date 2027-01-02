@@ -31,6 +31,11 @@ export const api = {
 			before: count(Number.MAX_SAFE_INTEGER).optional(),
 		}),
 	},
+	/**
+	 * How to join the Wi-Fi, as an image. Read from UniFi at each call, and not to
+	 * be kept: it holds the passphrase.
+	 */
+	wifiQrCode: { method: "GET", path: "/api/wifi/qr-code" },
 	setRoomLights: { method: "POST", path: "/api/rooms/:id/lights", body: power },
 	turnOffAllLights: {
 		method: "POST",
@@ -109,6 +114,20 @@ export const journalPage = z.object({
 
 export type JournalEvent = z.infer<typeof journalEvent>;
 export type JournalPage = z.infer<typeof journalPage>;
+
+/** Body of `GET /api/wifi/qr-code` when there is no image. */
+export const wifiQrCodeError = z.object({
+	error: z.enum([
+		/** 502: UniFi refused, is off, or gives no usable network. */
+		"refused",
+		/** 503: UniFi is not configured, or Okaeri is stopping. */
+		"unavailable",
+		/** 504: UniFi did not answer in time. */
+		"timeout",
+	]),
+});
+
+export type WifiQrCodeError = z.infer<typeof wifiQrCodeError>;
 
 /** Answer of `GET /healthz`. */
 export type Health = {

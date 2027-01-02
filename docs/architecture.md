@@ -37,6 +37,7 @@ shared/
   api.ts                appels du front : méthode, adresse, schéma
   paris-date.ts         jour et heure à Paris
   sun.ts                phases du soleil
+  network.ts            débit du réseau
   devices.ts            types des appareils affichés
   live-messages.ts      messages du flux en direct
 web/
@@ -113,11 +114,11 @@ export const aqaraDoorLock = defineDevice({
 
 - Un événement n'est créé que si la valeur ou un attribut gardé change. `changes` liste ce qui diffère de l'événement précédent : `value`, puis les noms d'attributs.
 - Un changement à moins de 2 secondes du dernier événement de la même entité le remplace. Si l'entité revient à son état d'avant, l'événement disparaît. Ce délai ne dépend pas de l'heure du Raspberry Pi.
-- Au redémarrage ou à la reconnexion, l'état reçu est comparé au dernier événement connu. Un changement survenu entre-temps est enregistré à l'heure où il est constaté.
+- Au redémarrage ou à la reconnexion, l'état reçu est comparé au dernier événement connu. Un changement survenu entre-temps est enregistré à l'heure où il est constaté. Après un redémarrage, une entité inchangée depuis plus de 7 jours reçoit un nouvel événement : le précédent a été effacé, et rien ne permet de comparer.
 - Si l'écriture échoue, l'erreur est dite une fois dans les logs, sans les valeurs, et les changements attendent en mémoire. Les essais s'espacent jusqu'à une minute. Au-delà de 2 000 changements en attente, seul le dernier état de chaque entité est gardé.
 - À l'arrêt, ce qui attend est écrit avant de fermer la base.
 
-Les événements de plus de 7 jours sont effacés au démarrage et chaque jour à 3 h, à Paris. Une heure fausse ne doit rien effacer : la purge suit l'ordre d'enregistrement, s'abstient si aucun événement n'est récent, et attend le lendemain si l'horloge vient d'être changée.
+Les événements de plus de 7 jours sont effacés au démarrage et chaque jour à 3 h, à Paris. La purge se méfie d'une heure fausse : elle suit l'ordre d'enregistrement, s'abstient si aucun événement n'est récent, et attend le lendemain si l'horloge vient d'être changée. Une horloge fausse de quelques jours au démarrage peut malgré tout effacer trop tôt.
 
 `GET /api/journal` donne les événements du plus récent au plus ancien, avec les noms actuels de l'entité, de l'appareil et de la pièce. `limit` va de 1 à 100 (10 par défaut), et `before` reprend le `next` de la page précédente. Une demande invalide reçoit `422`. Après chaque écriture, les écrans reçoivent `journal.updated`, sans contenu. La carte « Historique » est prête mais masquée, comme dans Laravel : aucun écran ne lit donc le journal.
 
@@ -129,17 +130,42 @@ Les événements de plus de 7 jours sont effacés au démarrage et chaque jour �
 
 `sun` garde les phases du soleil de 7 jours avant à 7 jours après. Il ne demande à MET Norway que les jours manquants, l'un après l'autre, au démarrage et chaque jour à 4 h. Après un refus (`403` ou `429`), il attend au moins une heure. Les coordonnées ne sont jamais écrites dans les logs. Aucune carte n'affiche encore ces phases.
 
+## Le réseau
+
+`unifi` lit le débit du routeur toutes les 2 secondes, une demande à la fois, et le pousse aux écrans. Sans `UNIFY_URL` ni `UNIFY_API_KEY`, il ne demande rien et la carte le dit. Si leur valeur est inutilisable, c'est pareil : Okaeri démarre et le signale une fois dans les logs, sans la valeur.
+
+- Le premier site et le premier appareil sont lus, comme dans Laravel. Si cet appareil ne donne pas de débit, le premier qui en donne un le remplace, pour 10 minutes au plus. Les identifiants sont gardés en mémoire, et cherchés à nouveau si la console ne les connaît plus.
+- Les 100 dernières mesures restent en mémoire, sans table (F11) : tous les écrans voient les mêmes moyennes. Après plus de 30 secondes sans mesure, elles repartent de zéro : une moyenne porte toujours sur une période sans trou.
+- Après un échec, le dernier débit reste affiché et son âge augmente. Les essais s'espacent jusqu'à une minute, et chaque erreur est dite une fois dans les logs.
+- Le serveur donne l'âge de la mesure, et non sa date : l'écran y ajoute le temps écoulé, sans se fier à son horloge.
+- La console signe elle-même son certificat. Il est accepté sans vérification, mais seulement par `unifi-request.ts` : un test interdit cette exception ailleurs. Okaeri ne peut donc pas reconnaître un appareil du réseau local qui se ferait passer pour la console. Les redirections ne sont pas suivies, pour que la clé ne parte pas vers une autre adresse. Une adresse `http://` est acceptée, comme dans Laravel, mais la clé circule alors en clair.
+
+Le nom et le mot de passe du Wi-Fi ne sont lus que sur demande. Ils ne sont ni gardés, ni écrits dans les logs, ni envoyés dans le flux. `GET /api/wifi/qr-code` les donne sous la forme d'une image SVG, dessinée par le serveur (`qr-code.ts`, seul à utiliser la bibliothèque `qr`) :
+
+- La page affiche l'image sans connaître le texte. Comme Okaeri n'a pas d'authentification (A1), quiconque peut ouvrir Okaeri peut lire ce code.
+- L'image n'est gardée nulle part (`no-store`), aucun autre site ne peut l'afficher, et elle n'exécute rien.
+- Les demandes proches partagent une même lecture, et deux lectures commencent à au moins 2 secondes d'écart.
+- Sans image, la réponse est `502` (refus ou console éteinte), `503` (UniFi non configuré, ou arrêt en cours) ou `504` (pas de réponse à temps).
+- La carte ne demande le code que lorsqu'on l'affiche, et revient au débit après 2 minutes.
+- Le logo occupe moins de place que dans Laravel : plus grand, il empêche de lire les codes longs.
+
 ## Un écran se connecte
 
 Le premier message est toujours un instantané complet (F4).
 
 ```ts
 type LiveMessage =
-	| { type: "snapshot"; buildId: string; home: HomeSnapshot; sun: SunPhase[] }
+	| {
+			type: "snapshot";
+			buildId: string;
+			home: HomeSnapshot;
+			sun: SunPhase[];
+			network: NetworkState;
+	  }
 	| { type: "device.updated"; device: Device }
 	| { type: "device.removed"; deviceId: string }
 	| { type: "rooms.updated"; rooms: Room[] }
-	| { type: "network.updated"; network: NetworkRate }
+	| { type: "network.updated"; network: NetworkState }
 	| { type: "sun.updated"; phases: SunPhase[] }
 	| { type: "journal.updated" }
 	| { type: "home-assistant.status"; connected: boolean };

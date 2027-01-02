@@ -55,6 +55,25 @@ const environment = z.object({
 	),
 });
 
+// Both as in the Laravel version, which shares them. Plain http is accepted too.
+const unifiUrl = z
+	.string()
+	.refine((text) => {
+		const url = URL.parse(text);
+		return (
+			/^https?:\/\//i.test(text) &&
+			url !== null &&
+			!url.username &&
+			!url.password &&
+			!/[?#\s]/.test(text)
+		);
+	})
+	// Paths follow.
+	.transform((text) => text.replace(/\/+$/, ""));
+
+/** What a header can hold. */
+const unifiKey = z.string().regex(/^[!-~]+$/);
+
 export type Config = {
 	homeAssistant: {
 		/** Address of the WebSocket API. */
@@ -72,7 +91,37 @@ export type Config = {
 		/** Sensitive: never logged. */
 		place: { latitude: number; longitude: number };
 	};
+	/** Null when it cannot be used. Both are sensitive: never logged. */
+	unifi: { url: string; apiKey: string } | null;
+	/** Why UniFi is left out although something is set. Holds no value. */
+	unifiProblem: string | null;
 };
+
+/** Never fails: without UniFi, the rest of the home still works. */
+function readUnifi(
+	variables: Record<string, string | undefined>,
+): Pick<Config, "unifi" | "unifiProblem"> {
+	const without = (unifiProblem: string | null) => ({
+		unifi: null,
+		unifiProblem,
+	});
+	const address = variables.UNIFY_URL?.trim();
+	const key = variables.UNIFY_API_KEY?.trim();
+	if (!address && !key) return without(null);
+	if (!address) return without("UNIFY_API_KEY is set without UNIFY_URL");
+	if (!key) return without("UNIFY_URL is set without UNIFY_API_KEY");
+	const { data: url } = unifiUrl.safeParse(address);
+	if (!url) {
+		return without(
+			"UNIFY_URL: expected http:// or https://, a host and an optional port",
+		);
+	}
+	const { data: apiKey } = unifiKey.safeParse(key);
+	if (!apiKey) {
+		return without("UNIFY_API_KEY: expected no accents nor spaces");
+	}
+	return { unifi: { url, apiKey }, unifiProblem: null };
+}
 
 /** Reads the configuration, or fails with every invalid variable listed. */
 export function readConfig(
@@ -102,5 +151,6 @@ export function readConfig(
 				longitude: result.data.LONGITUDE,
 			},
 		},
+		...readUnifi(variables),
 	};
 }

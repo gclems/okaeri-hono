@@ -25,23 +25,30 @@ const initial = {
 		buildId: "one",
 		home: { connected: true, rooms: [salon], devices: [bulb("a"), bulb("b")] },
 		sun: [],
+		network: { isConfigured: true, rate: null },
 	}),
 };
 
 it("F4: a snapshot replaces everything", () => {
 	expect(
-		applyMessage(initial, {
-			type: "snapshot",
-			buildId: "one",
-			home: { connected: false, rooms: [], devices: [bulb("c")] },
-			sun: [],
-		}),
+		applyMessage(
+			initial,
+			{
+				type: "snapshot",
+				buildId: "one",
+				home: { connected: false, rooms: [], devices: [bulb("c")] },
+				sun: [],
+				network: { isConfigured: false, rate: null },
+			},
+			1_234,
+		),
 	).toEqual({
 		isLoaded: true,
 		isHomeAssistantConnected: false,
 		rooms: [],
 		devices: new Map([["c", bulb("c")]]),
 		sunPhases: [],
+		network: { isConfigured: false, rate: null, receivedAt: 1_234 },
 		journalRevision: 2,
 	});
 });
@@ -95,6 +102,23 @@ it("keeps the sun, and nothing else changes with it", () => {
 	expect(applyMessage(initial, { type: "sun.updated", phases })).toEqual({
 		sunPhases: phases,
 	});
+});
+
+it("keeps the last rate and when it came, and nothing else changes with it", () => {
+	const network = {
+		isConfigured: true,
+		rate: {
+			download: 8_000,
+			upload: 800,
+			averageDownload: 4_000,
+			averageUpload: 400,
+			coveredMs: 2_000,
+			ageMs: 0,
+		},
+	};
+	expect(
+		applyMessage(initial, { type: "network.updated", network }, 5_000),
+	).toEqual({ network: { ...network, receivedAt: 5_000 } });
 });
 
 it("tells that the journal may have changed, without touching the home", () => {

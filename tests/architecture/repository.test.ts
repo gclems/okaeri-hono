@@ -43,6 +43,36 @@ describe("repository rules", () => {
 		expect(offenders).toEqual([join(root, "server/db/schema.ts")]);
 	});
 
+	it("only the UniFi client accepts an unknown certificate", () => {
+		const accepting = sourceFiles().filter((file) =>
+			/rejectUnauthorized|checkServerIdentity/.test(readFileSync(file, "utf8")),
+		);
+		expect(accepting).toEqual([join(root, "server/unifi/unifi-request.ts")]);
+	});
+
+	it("F7: only one file knows how QR codes are made", () => {
+		const users = sourceFiles().filter((file) =>
+			/from "qr(\/|")/.test(readFileSync(file, "utf8")),
+		);
+		expect(users).toEqual([join(root, "server/unifi/qr-code.ts")]);
+	});
+
+	it("nothing stops checking certificates for the whole process", () => {
+		const settings = [
+			"package.json",
+			"Dockerfile",
+			".env.example",
+			"vite.config.ts",
+			".github/workflows/checks.yml",
+		].map((file) => join(root, file));
+		const offenders = [...sourceFiles(), ...settings].filter((file) =>
+			/NODE_TLS_REJECT_UNAUTHORIZED|setGlobalDispatcher|globalAgent/.test(
+				readFileSync(file, "utf8"),
+			),
+		);
+		expect(offenders).toEqual([]);
+	});
+
 	it("F12: every dependency is pinned to an exact version", () => {
 		const manifest = JSON.parse(
 			readFileSync(join(root, "package.json"), "utf8"),

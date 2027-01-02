@@ -81,9 +81,13 @@ export function startJournal({
 			pending.push({ entityId, ...state, at, tick });
 		}
 		if (pending.length > MAX_PENDING) {
-			pending = [
-				...new Map(pending.map((item) => [item.entityId, item])).values(),
-			];
+			const latest = new Map<string, Observation>();
+			for (const item of pending) {
+				// Otherwise, it would keep its first place: the order follows the dates.
+				latest.delete(item.entityId);
+				latest.set(item.entityId, item);
+			}
+			pending = [...latest.values()];
 		}
 		if (pending.length > 0) schedule(timings.batchMs);
 	}

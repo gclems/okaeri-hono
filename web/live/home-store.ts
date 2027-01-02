@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Device, Room } from "#shared/devices.ts";
 import type { LiveMessage } from "#shared/live-messages.ts";
+import type { NetworkState } from "#shared/network.ts";
 import type { SunPhase } from "#shared/sun.ts";
 import type { Link } from "./live-stream.ts";
 
@@ -14,6 +15,8 @@ export type HomeStore = {
 	devices: ReadonlyMap<string, Device>;
 	/** Around today, in order. Not displayed yet. */
 	sunPhases: SunPhase[];
+	/** With when it came, as `performance.now()` says. Null until known. */
+	network: (NetworkState & { receivedAt: number }) | null;
 	/**
 	 * Changes when the journal may have: it does so itself, or the stream was cut
 	 * and could have missed it.
@@ -39,6 +42,7 @@ export const selectIsHomeKnown = ({
 export function applyMessage(
 	state: HomeStore,
 	message: LiveMessage,
+	now = performance.now(),
 ): Partial<HomeStore> {
 	switch (message.type) {
 		case "snapshot":
@@ -50,6 +54,7 @@ export function applyMessage(
 					message.home.devices.map((device) => [device.id, device]),
 				),
 				sunPhases: message.sun,
+				network: { ...message.network, receivedAt: now },
 				journalRevision: state.journalRevision + 1,
 			};
 		case "device.updated":
@@ -65,6 +70,8 @@ export function applyMessage(
 			return { rooms: message.rooms };
 		case "sun.updated":
 			return { sunPhases: message.phases };
+		case "network.updated":
+			return { network: { ...message.network, receivedAt: now } };
 		case "journal.updated":
 			return { journalRevision: state.journalRevision + 1 };
 		case "home-assistant.status":
@@ -79,5 +86,6 @@ export const useHomeStore = create<HomeStore>(() => ({
 	rooms: [],
 	devices: new Map(),
 	sunPhases: [],
+	network: null,
 	journalRevision: 0,
 }));

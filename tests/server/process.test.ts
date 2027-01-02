@@ -21,6 +21,7 @@ import {
 	TOKEN,
 } from "./home-assistant/fake-home-assistant.ts";
 import { LiveReader } from "./http/live-reader.ts";
+import { API_KEY, FakeUnifi } from "./unifi/fake-unifi.ts";
 
 const root = join(import.meta.dirname, "../..");
 let folder: string;
@@ -49,6 +50,8 @@ function start(environment: Record<string, string>, script = "server/main.ts") {
 			// Nothing listens on port 1.
 			HOME_ASSISTANT_URL: "127.0.0.1:1",
 			MET_NO_URL: "http://127.0.0.1:1",
+			UNIFY_URL: "",
+			UNIFY_API_KEY: "",
 			HOME_ASSISTANT_SCHEME: "ws",
 			HOME_ASSISTANT_TOKEN: TOKEN,
 			...environment,
@@ -99,6 +102,7 @@ it("F13: serves screens without Home Assistant, and stops at once", async () => 
 					buildId: "dev",
 					home: { connected: false, rooms: [], devices: [] },
 					sun: [],
+					network: { isConfigured: false, rate: null },
 				},
 			]);
 	} finally {
@@ -126,6 +130,31 @@ it("refuses to start with an invalid configuration", async () => {
 	const { output, exit } = start({ PORT: "door" });
 	expect((await exit)[0]).toBe(1);
 	expect(output.text).toContain("PORT");
+}, 10_000);
+
+it("starts without UniFi when its configuration cannot be used", async () => {
+	const port = await freePort();
+	const { child, output, exit } = start({
+		PORT: String(port),
+		UNIFY_URL: "private.example",
+		UNIFY_API_KEY: API_KEY,
+	});
+	try {
+		await expect
+			.poll(() => output.text, { timeout: 5_000 })
+			.toContain("Okaeri started");
+		const screen = await LiveReader.open(`http://localhost:${port}/api/live`);
+		await expect
+			.poll(() => screen.messages[0])
+			.toMatchObject({ network: { isConfigured: false, rate: null } });
+		screen.close();
+		expect(output.text.match(/UniFi/g)).toHaveLength(1);
+		expect(output.text).toContain("UNIFY_URL: expected");
+		expect(output.text).not.toMatch(/private\.example|invented/);
+	} finally {
+		child.kill("SIGTERM");
+		await exit;
+	}
 }, 10_000);
 
 describe("with Home Assistant", () => {
@@ -315,6 +344,63 @@ describe("with Home Assistant", () => {
 			room: { id: "salon", name: "Salon" },
 		});
 	}, 20_000);
+
+	it("goes on without UniFi, then shows its rates, and logs no secret", async () => {
+		const unifi = new FakeUnifi();
+		await unifi.start();
+		unifi.intercept = (_, response) => {
+			response.writeHead(500).end();
+			return true;
+		};
+		const port = await freePort();
+		const { child, output, exit } = start({
+			PORT: String(port),
+			HOME_ASSISTANT_URL: fake.address,
+			UNIFY_URL: unifi.url,
+			UNIFY_API_KEY: API_KEY,
+		});
+		try {
+			await expect
+				.poll(() => output.text, { timeout: 5_000 })
+				.toContain("UniFi answered 500");
+			await expect.poll(() => output.text).toContain("Home Assistant loaded");
+			expect((await readHealth(port)).homeAssistant.connected).toBe(true);
+			const screen = await LiveReader.open(`http://localhost:${port}/api/live`);
+			await expect
+				.poll(() => screen.messages[0])
+				.toMatchObject({
+					home: { connected: true },
+					network: { isConfigured: true, rate: null },
+				});
+			unifi.intercept = () => false;
+			await expect
+				.poll(() => screen.messages.at(-1), { timeout: 8_000 })
+				.toMatchObject({
+					type: "network.updated",
+					network: { rate: { download: 8_000_000 } },
+				});
+			const qrCode = await fetch(`http://localhost:${port}/api/wifi/qr-code`);
+			expect(qrCode.status).toBe(200);
+			expect(await qrCode.text()).toMatch(/^<svg/);
+			expect(JSON.stringify(screen.messages)).not.toMatch(/invent|WIFI:/);
+			screen.close();
+			// The next request will get no answer: it must not delay the stop.
+			unifi.requests = [];
+			unifi.intercept = () => true;
+			await expect
+				.poll(() => unifi.requests, { timeout: 4_000 })
+				.toHaveLength(1);
+			const startedAt = performance.now();
+			child.kill("SIGTERM");
+			expect(await exit).toEqual([0, null]);
+			expect(performance.now() - startedAt).toBeLessThan(2_000);
+			expect(output.text).not.toMatch(/invented|site-1/);
+			expect(output.text).not.toContain(new URL(unifi.url).host);
+		} finally {
+			child.kill("SIGKILL");
+			unifi.stop();
+		}
+	}, 25_000);
 
 	it("captures the home on the standard output alone", async () => {
 		fake.home.areas.push("malformed");

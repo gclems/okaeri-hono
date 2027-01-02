@@ -423,6 +423,26 @@ describe("C7: a database in error", () => {
 		expect(valuesOf(DOOR)).toEqual(["locked", "unlocked"]);
 		expect(valuesOf(LAMP)).toEqual(["off"]);
 	});
+
+	it("keeps the order of the dates among the last states", () => {
+		const { store: fragile, failure } = createFragileStore();
+		const { home } = start([], { store: fragile });
+		failure.reason = new Error("full");
+		home.setState(lamp("on"));
+		wait(1_000);
+		home.setState(door("locked", "Keypad"));
+		wait(1_000);
+		// The last one goes beyond the limit: the lamp now comes after the door.
+		for (let index = 0; index < 1_999; index += 1) {
+			home.setState(lamp("on", { brightness: index % 256 }));
+		}
+		failure.reason = null;
+		wait(2 * MINUTE);
+		expect(events()).toMatchObject([
+			{ entityId: DOOR, at: "2027-01-15T12:00:01.250Z" },
+			{ entityId: LAMP, at: "2027-01-15T12:00:02.250Z" },
+		]);
+	});
 });
 
 it("writes after the screens, and never in the same turn", () => {

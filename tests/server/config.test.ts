@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readConfig } from "../../server/config.ts";
 
 const required = {
@@ -21,6 +21,8 @@ it("uses defaults for local development", () => {
 			userAgent: "Okaeri/dev",
 			place: { latitude: 48.8566, longitude: 2.3522 },
 		},
+		unifi: null,
+		unifiProblem: null,
 	});
 });
 
@@ -114,4 +116,50 @@ it("rejects a wrong place without repeating it", () => {
 	expect(() =>
 		readConfig({ ...required, MET_NO_USER_AGENT: "Okaeri é" }),
 	).toThrow(/MET_NO_USER_AGENT/);
+});
+
+describe("the UniFi console", () => {
+	const read = (UNIFY_URL?: string, UNIFY_API_KEY?: string) => {
+		const { unifi, unifiProblem } = readConfig({
+			...required,
+			UNIFY_URL,
+			UNIFY_API_KEY,
+		});
+		return { unifi, unifiProblem };
+	};
+
+	it("is optional, and an empty value counts as absent", () => {
+		const absent = { unifi: null, unifiProblem: null };
+		expect(read()).toEqual(absent);
+		expect(read("", " ")).toEqual(absent);
+	});
+
+	it.each([
+		["https://192.0.2.1", "https://192.0.2.1"],
+		["http://192.0.2.1:8080/", "http://192.0.2.1:8080"],
+		[" https://unifi.example.org:8443/ ", "https://unifi.example.org:8443"],
+		["https://[2001:db8::1]", "https://[2001:db8::1]"],
+	])("is found at %s", (address, url) => {
+		expect(read(address, "secret-key")).toEqual({
+			unifi: { url, apiKey: "secret-key" },
+			unifiProblem: null,
+		});
+	});
+
+	it.each([
+		["private.example", "secret-key", "UNIFY_URL: expected"],
+		["private.example:443", "secret-key", "UNIFY_URL: expected"],
+		["ftp://private.example", "secret-key", "UNIFY_URL: expected"],
+		["https://u:secret@private.example", "key", "UNIFY_URL: expected"],
+		["https://private.example?key=1", "secret-key", "UNIFY_URL: expected"],
+		["https://private.example:99999", "secret-key", "UNIFY_URL: expected"],
+		["https://private.example", "clé-secret", "UNIFY_API_KEY: expected"],
+		["https://private.example", "", "without UNIFY_API_KEY"],
+		["", "secret-key", "without UNIFY_URL"],
+	])("is left out with %s and %s, without repeating them", (url, key, text) => {
+		const { unifi, unifiProblem } = read(url, key);
+		expect(unifi).toBeNull();
+		expect(unifiProblem).toContain(text);
+		expect(unifiProblem).not.toMatch(/private|secret/);
+	});
 });
